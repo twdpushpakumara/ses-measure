@@ -1,0 +1,1684 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SES 14 Band Splitter</title>
+<meta name="claude:search" content="A dark mixer-console style audio tool that loads an MP3 file, or listens to a browser tab such as YouTube or an input device, and splits the sound into 14 frequency bands from 20 Hz to 20 kHz. It shows input and output level meters for left and right in dBFS with peak hold, clip count, loudness, crest factor, balance and stereo correlation. Each band has its own fader, mute, solo, pan, left and right meters and dB readouts, like a hardware mixing desk with a spectrum analyser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Sans+Sinhala:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d0f14;--panel:#161a22;--panel2:#1d222c;--ink:#e9ecf2;--dim:#8a93a6;--line:#2a303c;--acc:#ffb020;--ok:#22c55e;--warn:#facc15;--bad:#e5484d}
+:root[data-theme=light]{color-scheme:light;--bg:#e7eaf0;--panel:#f7f8fb;--panel2:#ffffff;--ink:#141821;--dim:#5b6476;--line:#cfd5df;--acc:#d98400}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,"Noto Sans Sinhala",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button,select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:0 14px;cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+h2{font-size:17px;margin:0 0 10px;font-weight:800}
+.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding-top:22px;padding-bottom:10px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:0;font-weight:800}
+h1 b{color:var(--acc)}
+.sub{color:var(--dim);margin:6px 0 0;font-size:15px}
+</style>
+<header class="wrap">
+  <h1>SES <b>14 Band</b> Splitter</h1>
+  <p class="sub">MP3 file ekak, YouTube tab ekak, nathnam input device ekak. Level eka balala bands wenawenama control karanna.</p>
+</header>
+<style>
+.tabs{display:flex;gap:8px;position:sticky;top:0;z-index:20;background:var(--bg);padding-top:8px;padding-bottom:8px}
+.tabs button{flex:1;min-height:52px;font-size:17px;font-weight:700;border-radius:12px}
+.tabs button.on{background:var(--acc);border-color:var(--acc);color:#111}
+.qbar{position:sticky;top:68px;z-index:19;background:var(--bg);padding-bottom:8px}
+.qbar .card{padding:8px 14px}
+.qbar .row{margin-top:0!important}
+.tpane{display:none}.tpane.on{display:block}
+.tsum{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--dim);margin-left:auto}
+.tsum b{color:var(--ink)}
+</style>
+<nav class="wrap tabs" role="tablist">
+  <button data-t="C" role="tab">🔌 Connect</button>
+  <button data-t="A" role="tab">🎚 Adjust</button>
+  <button data-t="E" role="tab">🎛 EQ</button>
+  <button data-t="M" role="tab">📏 Measure</button>
+</nav>
+<div class="wrap qbar"><div class="card" id="qcard"></div></div>
+<div id="tabC" class="tpane"></div>
+<div id="tabA" class="tpane"></div>
+<div id="tabE" class="tpane"></div>
+<div id="tabM" class="tpane"></div>
+
+<style>
+.src{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.src button.on{background:var(--acc);border-color:var(--acc);color:#111}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#drop{flex:1 1 260px;border:2px dashed var(--line);border-radius:12px;min-height:52px;display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 12px;cursor:pointer;color:var(--dim);text-align:center}
+#drop.over{border-color:var(--acc);color:var(--ink)}
+#drop strong{color:var(--ink)}
+#file{display:none}
+#play{background:var(--acc);color:#111;border-color:var(--acc);min-width:110px}
+.tog.on{background:var(--bad);border-color:var(--bad);color:#fff}
+#mon.on{background:var(--ok);border-color:var(--ok);color:#06140a}
+.seek{display:flex;align-items:center;gap:10px;width:100%;margin-top:8px}
+.seek span{color:var(--dim);font-size:14px;width:46px;text-align:center}
+input[type=range]{accent-color:var(--acc)}
+#pos{flex:1;height:44px}
+.knob{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:14px}
+.knob input{width:130px;height:44px}
+.knob b{color:var(--ink);font-weight:600;min-width:62px}
+#msg{margin:10px 0 0;font-size:14px;color:var(--dim)}
+#msg.err{color:var(--bad)}
+.pane{display:none}.pane.on{display:flex}
+#eco.on{background:#65a30d;border-color:#65a30d;color:#fff}#limB{min-width:190px}#linB{min-width:190px}#linB.on{background:#0d9488;border-color:#0d9488;color:#fff}#limB.on{background:#2563eb;border-color:#2563eb;color:#fff}
+.gr{width:130px;height:12px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;overflow:hidden;direction:rtl}
+.gr i{display:block;height:100%;width:0;background:#2563eb}
+.saver{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+#saveMp3{background:var(--ok);border-color:var(--ok);color:#06140a}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim);min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.prog{flex:1 1 160px;height:10px;background:var(--panel2);border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--acc)}
+#exOn{min-width:190px}#exOn.on{background:#0891b2;border-color:#0891b2;color:#fff}
+#devs{max-width:280px}
+</style>
+<section class="wrap">
+ <div class="card">
+  <div class="src" role="tablist">
+    <button id="sFile" class="on">🎵 MP3 file</button>
+    <button id="sTab">▶ YouTube / browser tab</button>
+    <button id="sDev">🎚 Input device</button>
+  </div>
+
+  <div class="pane row on" id="pFile">
+    <label id="drop" for="file"><span>🎵</span><span><strong>MP3 file eka thoranna</strong> nathnam methanata drag karanna</span></label>
+    <input id="file" type="file" accept="audio/*">
+    <button id="play" disabled>▶ Play</button>
+  </div>
+  <div class="pane row" id="pTab">
+    <button id="tabGo">Tab eka / screen eka thoranna</button>
+    <span style="color:var(--dim);font-size:14px">Window eke YouTube tab eka thorala <b>"Share tab audio"</b> tick karanna.</span>
+  </div>
+  <div class="pane row" id="pDev">
+    <select id="devs" aria-label="Input device"><option value="">Default input</option></select>
+    <button id="devGo">Start</button>
+    <span style="color:var(--dim);font-size:14px">Mic, line-in, Stereo Mix, VB-Cable.</span>
+  </div>
+
+  <div class="seek" id="seekRow"><span id="cur" class="num">0:00</span><input id="pos" type="range" min="0" max="1000" value="0" aria-label="Seek"><span id="dur" class="num">0:00</span></div>
+
+  <div class="row" style="margin-top:8px">
+    <div class="knob">Input trim <input id="trim" type="range" min="-24" max="24" step="0.5" value="0"><b id="trimV" class="num">0.0 dB</b></div>
+    <div class="knob">Master <input id="mvol" type="range" min="-40" max="6" step="0.5" value="0"><b id="mvolV" class="num">0.0 dB</b></div>
+    <button id="bypass" class="tog" title="Bands nathuwa original sound eka">Original</button>
+    <button id="mon" class="on" title="Speakers walata yawanawada">🔊 Monitor ON</button>
+    <button id="eco" title="Meters/spectrum adu karala laptop eke baraa adu karanawa">⚡ Eco OFF</button>
+  </div>
+  <div class="row lim" style="margin-top:8px">
+ <button id="linB" class="on" title="Bass ekai mid/high ekai ekama welawata enawa">⏱ Linear phase ON</button>
+    <span id="linInfo" class="num" style="font-size:13px;color:var(--dim)"></span>
+  </div>
+  <div class="row lim" style="margin-top:8px">
+    <button id="limB" class="on" title="Kochchara wadi kalath sound eka dedarenne naha">🛡 Auto Limiter ON</button>
+    <div class="knob">Ceiling <input id="ceil" type="range" min="-12" max="0" step="0.5" value="-1"><b id="ceilV" class="num">−1.0 dB</b></div>
+    <div class="knob">Limiting <div class="gr"><i id="grBar"></i></div><b id="grV" class="num">0.0 dB</b></div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="knob">🔊 Bass boost <span style="font-size:12px">(20–150 Hz)</span> <input id="bassB" type="range" min="0" max="12" step="0.5" value="0"><b id="bassV" class="num">0.0 dB</b></div>
+    <div class="knob">🥁 Punch <input id="punch" type="range" min="0" max="100" step="1" value="0"><b id="punchV" class="num">0 %</b></div>
+    <div class="knob">Bass comp <div class="gr"><i id="bgrBar" style="background:#a855f7"></i></div><b id="bgrV" class="num">0.0 dB</b></div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="exOn" title="High sounds walata harmonics ekathu karala hi-hat, cymbal, voice eka dilisena widiyata karanawa">✨ Hi Exciter OFF</button>
+    <div class="knob">Amount <input id="exAmt" type="range" min="0" max="100" step="1" value="40"><b id="exAmtV" class="num">40 %</b></div>
+    <div class="knob">From <input id="exF" type="range" min="2000" max="10000" step="250" value="4000"><b id="exFV" class="num">4.0 kHz</b></div>
+  </div>
+  <div class="row saver" id="saveRow">
+    <button id="saveMp3" disabled>💾 Save MP3 (320 kbps)</button>
+    <button id="saveWav" disabled>💾 Save WAV</button>
+    <label class="chk"><input type="checkbox" id="protect" checked> Clip protect (−1 dBFS)</label>
+    <div class="prog" id="prog" hidden><i id="progBar"></i></div>
+  </div>
+  <p id="msg">Source ekak thoranna.</p>
+ </div>
+</section>
+
+<style>
+.kara{margin-top:12px}
+.kara h2 small{color:var(--dim);font-weight:400;font-size:14px}
+#kOn.on,#micOn.on{background:#db2777;border-color:#db2777;color:#fff}
+#kOn,#micOn{min-width:180px}
+.mmeter{width:130px;height:12px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.mmeter i{display:block;height:100%;width:0;background:#db2777}
+</style>
+<style>
+.ab{margin-top:12px}
+#abOn.on{background:#7c3aed;border-color:#7c3aed;color:#fff}#tmOn.on{background:#ea580c;border-color:#ea580c;color:#fff}
+#abOn,#tmOn{min-width:180px}
+#abInfo{font-size:14px;margin:8px 0 0}
+#abInfo b{color:var(--acc)}
+.tm{width:110px;height:12px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;overflow:hidden;direction:rtl}
+.tm i{display:block;height:100%;width:0;background:#ea580c}
+.au{font-size:11px;color:#a78bfa;min-height:15px;font-variant-numeric:tabular-nums}
+</style>
+<style>
+.modes{margin-top:12px}
+.mgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.mgrid button{min-height:52px;font-size:14px;line-height:1.2;padding:4px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mgrid button.has{background:#1e3a5f;border-color:#2563eb;color:#fff}
+.mgrid button.act{background:var(--acc);border-color:var(--acc);color:#111}
+.mgrid button.sel{outline:2px solid var(--ink);outline-offset:1px}
+#mName{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:0 12px;width:220px}
+#agOn.on{background:#16a34a;border-color:#16a34a;color:#fff}#abQuick.on{background:#7c3aed;border-color:#7c3aed;color:#fff}
+#agOn,#abQuick,#lgOn{min-width:190px}#lgOn.on{background:#ea580c;border-color:#ea580c;color:#fff}
+@media(max-width:700px){.mgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="wrap modes"><div class="card">
+  <h2>🎛 Sound Modes <small style="color:var(--dim);font-weight:400;font-size:14px">(modes 10 · nama dila save karanna · click kalama load wenawa)</small></h2>
+  <div class="mgrid" id="mgrid"></div>
+  <div class="row" style="margin-top:10px">
+    <input id="mName" maxlength="20" placeholder="Mode eke nama" aria-label="Mode name">
+    <button id="mSave">💾 Save mode</button>
+    <button id="mClear">🗑 Clear</button>
+    <button id="mExp">⬇ Export</button>
+    <button id="mImp">⬆ Import</button><input type="file" id="mImpF" accept=".json,application/json" hidden>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <div class="knob">Bass <span style="font-size:12px">(20–150)</span> <input id="gB" type="range" min="-12" max="12" step="0.5" value="0"><b id="gBV" class="num">0.0 dB</b></div>
+    <div class="knob">Mid <span style="font-size:12px">(150–2.5k)</span> <input id="gM" type="range" min="-12" max="12" step="0.5" value="0"><b id="gMV" class="num">0.0 dB</b></div>
+    <div class="knob">High <span style="font-size:12px">(2.5k–20k)</span> <input id="gH" type="range" min="-12" max="12" step="0.5" value="0"><b id="gHV" class="num">0.0 dB</b></div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="abQuick">🎯 Auto Balance OFF</button>
+    <button id="agOn" title="Clip wenna yaddi Master eka thaniyama adu karanawa">🛡 Auto Gain ON</button>
+    <div class="knob">Auto gain <b id="agV" class="num">0.0 dB</b></div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="lgOn" title="Volume wadi karaddi bass / highs boost thaniyama adu karala dedarima nawaththanawa">🔊 Loud Guard ON</button>
+    <div class="knob">Bass ceiling <input id="lgC" type="range" min="-24" max="0" step="0.5" value="-6"><b id="lgCV" class="num">−6.0 dB</b></div>
+    <div class="knob">Bass guard <b id="lgGR" class="num">0.0 dB</b></div>
+    <span id="lgInfo" class="hint" style="margin:0"></span>
+  </div>
+  <p class="hint">Mode ekak click karala thoranna. <b>Save mode</b> = dan thiyena okkoma settings (14 faders, Bass / Mid / High, Bass boost, Punch, Hi Exciter, Auto Balance, Tamer, Limiter, Master, ESP32 sub settings) thorapu mode ekata, oya dena namen save wenawa. Bass / Mid / High = bands group walata ekathu wena volume eka (fader ekin eka wenas karanna ona naha). <b>🔊 Loud Guard</b> = Master volume eka −12 dB ta wada wadi karaddi, bass saha highs wala <i>boost</i> tika thaniyama adu wenawa (flat ta wada adu wenne naha), Exciter eka mrudu wenawa, saha <b>Bass Guard</b> eken bass eka <b>Bass ceiling</b> ta wada uda yanne naha – volume eka kochchara wadi kalath speaker eka dedarenne naha. Ceiling eka hadanna: amp eke volume eka oya use karana uparimaya ta dala, bass wadi song ekak play karala, speaker eka dedarena eka nawathina thuru ceiling eka adu karanna. <b>Auto Gain</b> = sound eka clip wenna yaddi (limiter eka godak wada karaddi) Master eka thaniyama adu karanawa, sound eka adu unama hemin aye wadi karanawa. Modes save wenne me browser ekema; wena computer ekakata / file ekakata ganna Export / Import.</p>
+</div></section>
+
+<section class="wrap ab"><div class="card">
+  <h2>🎯 Auto Balance <small style="color:var(--dim);font-weight:400;font-size:14px">(song eka analyse karala thaniyama balance karanawa)</small></h2>
+  <div class="row">
+    <button id="abOn">🎯 Auto Balance OFF</button>
+    <div class="knob">Amount <input id="abAmt" type="range" min="0" max="100" step="1" value="70"><b id="abAmtV" class="num">70 %</b></div>
+    <div class="knob">Sensitivity <input id="abSens" type="range" min="0" max="100" step="1" value="60"><b id="abSensV" class="num">60 %</b></div>
+    <div class="knob">Target <select id="abTgt" aria-label="Target curve"><option value="modern">Modern (pop / EDM)</option><option value="natural">Natural (old songs, live)</option><option value="club">Club (bass wadi)</option></select></div>
+    <button id="abRe">↻ Aye analyse</button>
+  </div>
+  <p id="abInfo">Song ekak load kalama analyse wenawa.</p>
+  <div class="row" style="margin-top:8px">
+    <button id="tmOn">🥊 Smart Tamer OFF</button>
+    <div class="knob">Amount <input id="tmAmt" type="range" min="0" max="100" step="1" value="60"><b id="tmAmtV" class="num">60 %</b></div>
+    <div class="knob">Sub/Bass <div class="tm"><i id="tmL"></i></div><b id="tmLV" class="num">0.0 dB</b></div>
+    <div class="knob">High <div class="tm"><i id="tmH"></i></div><b id="tmHV" class="num">0.0 dB</b></div>
+    <span id="tmMode" style="font-size:12px;color:var(--dim)"></span>
+  </div>
+  <p class="hint">Auto Balance = song eka ahagena inna gaman bass/high wadi da adu da kiyala balala, faders thaniyama uda pahala karala target curve ekata ganna. Sensitivity wadi kalama song eke kotas wenas weddi ikmanin react karanawa (adu nam mulu song eke sarasari eka witharai balanne). Oya fader ekak allala wenas kalama, eka oyage setting eka; Auto eka eeta udin wada karanawa. Smart Tamer = song eka athuledi sub/kick eka nathnam high eka nikan loku wela enakota, eka kotasa witharak thappara bhagayakata adu karanawa. Me dekama Save MP3 ekatath yanawa.</p>
+</div></section>
+
+<section class="wrap kara"><div class="card">
+  <h2>🎤 Karaoke <small>(vocal remover + mic)</small></h2>
+  <div class="row">
+    <button id="kOn">🎤 Vocal remover OFF</button>
+    <div class="knob">Amount <input id="kAmt" type="range" min="0" max="100" step="1" value="100"><b id="kAmtV" class="num">100 %</b></div>
+    <div class="knob">From <input id="kLo" type="range" min="80" max="400" step="10" value="150"><b id="kLoV" class="num">150 Hz</b></div>
+    <div class="knob">To <input id="kHi" type="range" min="3000" max="16000" step="250" value="11000"><b id="kHiV" class="num">11.0 kHz</b></div>
+    <div class="knob">Strength <input id="kStr" type="range" min="0" max="100" step="1" value="85"><b id="kStrV" class="num">85 %</b></div>
+    <span id="kMode" style="font-size:12px;color:var(--dim)"></span>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="micOn">🎙 Mic OFF</button>
+    <div class="knob">Mic <input id="micV" type="range" min="-30" max="12" step="0.5" value="0"><b id="micVV" class="num">0.0 dB</b></div>
+    <div class="knob">Echo <input id="echo" type="range" min="0" max="100" step="1" value="25"><b id="echoV" class="num">25 %</b></div>
+    <div class="knob">Echo time <input id="echoT" type="range" min="60" max="500" step="10" value="220"><b id="echoTV" class="num">220 ms</b></div>
+    <div class="knob">Reverb <input id="rev" type="range" min="0" max="100" step="1" value="30"><b id="revV" class="num">30 %</b></div>
+    <div class="knob">Level <div class="mmeter"><i id="micM"></i></div></div>
+  </div>
+  <p class="hint">Vocal remover eka hama frequency ekakma L ekai R ekai samanada kiyala balala, singer ge voice eka wage <b>mada (center)</b> sound witharak "From–To" range eke ain karanawa. Ekak paththakata witharak thiyena instruments wenas wenne naha. <b>Strength</b> wadi kalama tikak paththata giya voice ath ain wenawa (namuth podi "jalarawa" wage sound ekak enna puluwan). Bass eka saha godak uda highs ehemamai. Mono songs walata wada karanne naha. Mic eka wada karanne download karapu HTML file eka Chrome eken open kalot witharai. Speakers walin feedback (koowa) enawa nam headphones use karanna, nathnam mic volume adu karanna.</p>
+</div></section>
+
+<style>
+.espw{margin-top:12px}
+#espGo{min-width:200px}#espGo.on{background:#0ea5e9;border-color:#0ea5e9;color:#fff}
+.ebar{width:130px;height:12px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.ebar i{display:block;height:100%;width:0;background:#0ea5e9}
+#eInv.on{background:#0ea5e9;border-color:#0ea5e9;color:#fff}
+#espX{width:84px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:0 8px}
+</style>
+<section class="wrap espw"><div class="card">
+  <h2>🔌 ESP32 output <small style="color:var(--dim);font-weight:400;font-size:14px">(USB cable eken ESP32 + PCM5102A ekata kelinma)</small></h2>
+  <div class="row">
+    <select id="espBaud" aria-label="Speed"><option value="2000000m">2000000 · 44.1 kHz mono 2.1 (CH340) ⭐</option><option value="2000000">2000000 · 44.1 kHz stereo (CH340)</option><option value="1500000">1500000 · 32 kHz</option><option value="921600m">921600 · 40 kHz mono 2.1 (CP2102) ⭐</option><option value="921600">921600 · 20 kHz (CP2102)</option></select>
+    <button id="espGo">🔌 ESP32 connect</button>
+    <div class="knob">Sub crossover <input id="espX" type="number" min="40" max="250" step="10" value="100"> Hz</div>
+    <label class="chk"><input type="checkbox" id="espCut"> Cut bass from main</label>
+    <label class="chk"><input type="checkbox" id="espOne"> ONE PCM5102A 2.1 (L = main, R = sub)</label>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="knob">ESP32 buffer <div class="ebar"><i id="espBuf"></i></div><b id="espBufV" class="num">–</b></div>
+    <span id="espSt" class="num" style="font-size:13px;color:var(--dim)">Not connected</span>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="knob">Sub <input id="eSub" type="range" min="-20" max="12" step="0.5" value="0"><b id="eSubV" class="num">0.0 dB</b></div>
+    <div class="knob">Speaker <input id="eMain" type="range" min="-20" max="6" step="0.5" value="0"><b id="eMainV" class="num">0.0 dB</b></div>
+    <div class="knob">Sub delay <input id="eDel" type="range" min="0" max="20" step="0.25" value="0"><b id="eDelV" class="num">0.00 ms</b></div>
+    <div class="knob">Sub low cut <input id="eHp" type="range" min="15" max="60" step="1" value="35"><b id="eHpV" class="num">35 Hz</b></div>
+    <button id="eInv">Sub phase 0°</button>
+    <button id="eSave">💾 ESP32 eke save</button>
+  </div>
+  <p class="hint">ESP32 ekata <b>SES_AUDIO_LINK v1.1</b> nathnam <b>SES_USB_DAC</b> sketch eka upload karala, (Sub / Speaker level, Sub delay, Sub low cut, phase saha save wada karanne SES_USB_DAC sketch eke witharai: eke LR4 crossover ekak, sub protection cut ekak saha limiter ekak thiyenawa) Arduino Serial Monitor eka close karanna. Speed eka sketch eke BAUD ekama wenna ona. CP2102 board ekak nam "921600 · 40 kHz mono 2.1" hondama (high ~18 kHz wenakan; ONE PCM5102A 2.1 ekata). Monitor OFF kalath ESP32 ekata sound eka yanawa (laptop speaker eka nishshabda karanna puluwan). Meka wada karanne <b>download karapu HTML file eka Chrome / Edge eken open kalot</b> witharai.</p>
+</div></section>
+
+<style>
+.levels{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;margin-top:12px}
+@media(max-width:820px){.levels{grid-template-columns:minmax(0,1fr)}}
+.mtr{display:grid;grid-template-columns:22px minmax(0,1fr) 64px;align-items:center;gap:8px;margin:6px 0}
+.mtr>b{font-size:14px;color:var(--dim)}
+.bar{position:relative;height:22px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);overflow:hidden}
+.bar i{position:absolute;inset:0;background:linear-gradient(90deg,var(--ok) 0 70%,var(--warn) 70% 90%,var(--bad) 90%);clip-path:inset(0 100% 0 0)}
+.bar u{position:absolute;top:0;bottom:0;width:3px;background:var(--ink);left:0;text-decoration:none}
+.bar s{position:absolute;z-index:1;inset:0 auto 0 0;height:100%;width:0;background:#ffffff40;text-decoration:none}
+.mtr .num{font-size:14px;text-align:end}
+.scale{position:relative;height:16px;margin:0 72px 0 30px;font-size:11px;color:var(--dim)}
+.scale span{position:absolute;transform:translateX(-50%)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-top:12px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stat small{display:block;color:var(--dim);font-size:12px}
+.stat b{font-size:18px;font-variant-numeric:tabular-nums}
+.stat.clip b{color:var(--bad)}
+#clipR{min-height:32px;padding:0 10px;font-size:12px;margin-top:4px}
+.corr{position:relative;height:14px;background:var(--panel2);border:1px solid var(--line);border-radius:7px;margin-top:6px}
+.corr i{position:absolute;top:1px;bottom:1px;width:10px;margin-left:-5px;border-radius:5px;background:var(--acc);left:50%}
+.hint{color:var(--dim);font-size:13px;margin:8px 0 0}
+</style>
+<section class="wrap levels">
+  <div class="card">
+    <h2>Input level <span style="color:var(--dim);font-weight:400;font-size:14px">(device ekata labena audio eka, trim ekata passe)</span></h2>
+    <div class="mtr"><b>L</b><div class="bar"><s id="iRmsL"></s><i id="iPkL"></i><u id="iHoldL"></u></div><span class="num" id="iTxtL">−∞</span></div>
+    <div class="mtr"><b>R</b><div class="bar"><s id="iRmsR"></s><i id="iPkR"></i><u id="iHoldR"></u></div><span class="num" id="iTxtR">−∞</span></div>
+    <div class="scale" id="scale1"></div>
+    <div class="stats">
+      <div class="stat"><small>Peak L / R</small><b id="stPk">−∞</b></div>
+      <div class="stat"><small>RMS L / R</small><b id="stRms">−∞</b></div>
+      <div class="stat"><small>Loudness (≈LUFS-M)</small><b id="stLufs">−∞</b></div>
+      <div class="stat"><small>Crest (Peak−RMS)</small><b id="stCrest">–</b></div>
+      <div class="stat"><small>Balance L−R</small><b id="stBal">–</b></div>
+      <div class="stat clip"><small>Clips (≥ −0.1 dBFS)</small><b id="stClip">0</b><button id="clipR">Reset</button></div>
+    </div>
+    <div style="margin-top:12px"><small style="color:var(--dim)">Stereo correlation: <b id="stCorr" class="num" style="color:var(--ink)">–</b> &nbsp;(−1 out of phase · 0 wide · +1 mono)</small>
+      <div class="corr"><i id="corrDot"></i></div></div>
+  </div>
+  <div class="card">
+    <h2>Output level <span style="color:var(--dim);font-weight:400;font-size:14px">(bands + master ekata passe)</span></h2>
+    <div class="mtr"><b>L</b><div class="bar"><s id="oRmsL"></s><i id="oPkL"></i><u id="oHoldL"></u></div><span class="num" id="oTxtL">−∞</span></div>
+    <div class="mtr"><b>R</b><div class="bar"><s id="oRmsR"></s><i id="oPkR"></i><u id="oHoldR"></u></div><span class="num" id="oTxtR">−∞</span></div>
+    <div class="scale" id="scale2"></div>
+    <div class="stats">
+      <div class="stat"><small>Output peak</small><b id="soPk">−∞</b></div>
+      <div class="stat clip"><small>Output clips</small><b id="soClip">0</b></div>
+      <div class="stat"><small>Gain change</small><b id="soDiff">–</b></div>
+    </div>
+    <p class="hint">Bar eke pahala kotasa = RMS (sound eke sarasari power eka). Varna bar eka = peak. Sudu ira = peak hold. 0 dBFS = digital clip wena thana.</p>
+  </div>
+</section>
+
+<style>
+.specw{margin-top:12px}
+#spec{width:100%;height:130px;display:block;background:var(--panel2);border-radius:10px;border:1px solid var(--line)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.presets button{font-weight:500;font-size:14px;min-height:40px}
+</style>
+<section class="wrap specw"><div class="card">
+  <h2>Spectrum</h2>
+  <canvas id="spec" aria-label="Spectrum analyser"></canvas>
+  <div class="presets" id="presets"></div>
+</div></section>
+
+<style>
+.desk{margin-top:12px}
+.strips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(76px,1fr);gap:5px;overflow-x:auto;padding-bottom:6px}
+.desk.wrap{max-width:1400px}
+.strip{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:10px;padding:7px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.strip.off{opacity:.45}
+.bn{white-space:nowrap;font-weight:800;font-size:13px;color:var(--c);text-align:center}
+.rg{font-size:11px;color:var(--dim);text-align:center;line-height:1.25}
+.fm{display:flex;gap:3px;align-items:stretch;height:140px}
+.vm{width:6px;background:var(--panel2);border:1px solid var(--line);border-radius:5px;position:relative;overflow:hidden}
+.vm i{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--c)}
+.vm u{position:absolute;left:0;right:0;height:2px;background:var(--ink);bottom:0}
+.fader{writing-mode:vertical-lr;direction:rtl;width:28px;height:140px;margin:0 1px}
+.db{font-size:12px;font-weight:600;min-height:18px}
+.rd{font-size:10.5px;color:var(--dim);text-align:center;line-height:1.35;width:100%}
+.rd b{color:var(--ink);font-weight:600}
+.share{width:100%;height:6px;background:var(--panel2);border-radius:3px;overflow:hidden}
+.share i{display:block;height:100%;width:0;background:var(--c)}
+.ms{display:flex;gap:6px;width:100%}
+.ms button{flex:1;min-height:34px;padding:0;font-size:12px;border-radius:7px}
+.ms .m.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.ms .s.on{background:var(--acc);border-color:var(--acc);color:#111}
+.pan{width:100%;height:26px}
+.pl{font-size:11px;color:var(--dim)}
+.note{color:var(--dim);font-size:14px;margin:14px auto 28px}
+</style>
+<section class="wrap desk"><div class="strips" id="strips"></div></section>
+<p class="note wrap">Fader +12 dB sita −40 dB. M = mute, S = solo. Fader eka saha Pan eka double-click kalama reset wenawa. 🔊 Bass boost = 20–150 Hz bands 8ma ekathuwa wadi karanawa. 🥁 Punch = bass eke pahara (kick eke 'thadi' eka) ithiriwa, digata adina kotasa tikak allala, punch eka wadi karanawa. 🛡 Auto Limiter ON kalama, faders/master kochchara wadi kalath sound eka Ceiling ekata wada uda yanne naha, dedarenne naha. "Limiting" bar eken limiter eka kochchara wada karanawada penawa. Save MP3 eken oya dan thiyana settings (trim, band faders, mute/solo, pan, master) ekkama mulu song ekama aluth file ekakata save wenawa. Hama band ekakama L/R meters, RMS saha peak dB, saha "share" bar eka (mulu sound eken e band ekata ayathi energy %). Filters: Linkwitz-Riley crossover (150 Hz ta yatin 48 dB/oct, ihalin 24 dB/oct), allpass phase compensation ekka (bands ekathu kalama original ekata samanai).</p>
+
+<style>
+.meas{margin-top:12px}
+#mGo{min-width:200px;background:var(--acc);border-color:var(--acc);color:#111}
+#mGo.run{background:var(--bad);border-color:var(--bad);color:#fff}
+#mNoise.on{background:#0ea5e9;border-color:#0ea5e9;color:#fff}
+#mCv{width:100%;height:240px;display:block;background:var(--panel2);border-radius:10px;border:1px solid var(--line);margin-top:10px}
+.mst{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--dim)}.mst b{color:var(--ink)}
+#mTgt{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:0 10px}
+.mleg{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--dim);margin-top:6px}
+.mleg i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
+</style>
+<section class="wrap meas"><div class="card">
+  <h2>📏 Measure / Auto Tune <small style="color:var(--dim);font-weight:400;font-size:14px">(phone mic eken speaker eka ahala 14 faders thaniyama hadanawa)</small></h2>
+  <div class="mst"><span>Phone: <b id="mPh">connect wela naha</b></span><span>Phone data: <b id="mAge">–</b></span><span>ESP32: <b id="mEsp">OFF</b></span></div>
+  <div class="row" style="margin-top:10px">
+    <button id="mNoise" title="Pink noise eka speaker walata yawanawa (sindu eka nawathila)">🔊 Test noise OFF</button>
+    <div class="knob">Noise level <input id="mLvl" type="range" min="-36" max="-6" step="1" value="-20"><b id="mLvlV" class="num">−20 dB</b></div>
+    <div class="knob">Target <select id="mTgt"><option value="nat">Natural (JBL wage)</option><option value="flat">Flat</option><option value="bass">Bass+</option></select></div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="knob">Max boost <input id="mMax" type="range" min="0" max="9" step="0.5" value="6"><b id="mMaxV" class="num">+6.0 dB</b></div>
+    <label class="chk"><input type="checkbox" id="mSafe" checked> 20–60 Hz boost +3 dB ta seemawa (phone mic eke bass adui)</label>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="mGo">🎯 Auto Tune</button>
+    <button id="mUndo" disabled>↩ Undo</button>
+    <span id="mInfo" class="hint" style="margin:0"></span>
+  </div>
+  <canvas id="mCv" aria-label="Measured response"></canvas>
+  <div class="mleg"><span><i style="background:#ffffff"></i>Target</span><span><i style="background:#64748b"></i>Mulin (Auto Tune ta kalin)</span><span><i style="background:var(--acc)"></i>Dan (phone eka ahana widiya)</span><span><i style="background:#22c55e"></i>Auto Tune passe</span></div>
+  <p class="hint"><b>Kohomada:</b> 1) Connect tab eken ESP32 connect karanna (v1.8 firmware). 2) Phone eke <b>SES Measure</b> page eka open karala <b>SES-DSP connect</b> + <b>Mic start</b>. 3) Phone eka ahana thana (seat / sabhawa mada) kana usata nosolawa thiyanna. 4) Amp volume eka oya sindu ahana usata thiyala <b>🎯 Auto Tune</b> obanna. App eka sindu eka nawathala pink noise yawala, mulinma kamare noise eka mana, passe 3 parak mana faders 14 hadanawa (~45 s). Iwara unama oyage Bass boost, Exciter, Loud Guard wage settings aye ehemama enawa – faders witharai wenas wenne. Hari nam Sound Modes eke "Room" wage namakin save karanna; eka nathnam <b>↩ Undo</b>. Seat 2–3 ka mana average karanna ona nam, phone eka thana wenas karala aye Auto Tune karanna (dan thiyena faders walin patan gannawa).</p>
+</div></section>
+
+<script>
+{
+const BANDS=[
+ {n:"Sub 1",lo:20,hi:30,c:"#c084fc"},{n:"Sub 2",lo:30,hi:40,c:"#a855f7"},{n:"Sub 3",lo:40,hi:50,c:"#8b5cf6"},{n:"Sub 4",lo:50,hi:60,c:"#7c3aed"},{n:"Bass 1",lo:60,hi:80,c:"#60a5fa"},{n:"Bass 2",lo:80,hi:100,c:"#3b82f6"},{n:"Bass 3",lo:100,hi:125,c:"#2563eb"},{n:"Bass 4",lo:125,hi:150,c:"#1d4ed8"},
+ {n:"Low Mid",lo:150,hi:400,c:"#06b6d4"},{n:"Mid",lo:400,hi:1000,c:"#10b981"},
+ {n:"Up Mid",lo:1000,hi:2500,c:"#84cc16"},{n:"Hi Mid",lo:2500,hi:5000,c:"#facc15"},
+ {n:"High",lo:5000,hi:10000,c:"#f97316"},{n:"Air",lo:10000,hi:20000,c:"#ef4444"}];
+const P8={"Flat":[0,0,0,0,0,0,0,0],"Voice focus":[-18,-10,-3,3,4,3,-3,-8],"Bass only":[0,0,-40,-40,-40,-40,-40,-40],"No bass":[-40,-40,0,0,0,0,0,0],"Podi sounds / detail":[-10,-8,-4,0,2,4,6,6],"Old radio":[-40,-40,-6,3,3,-10,-40,-40]};
+// first value = whole sub (20-60), repeated for the 4 sub bands
+// P8 values: [sub, bass, ...] -> sub x4, bass x4
+const PRESETS=Object.fromEntries(Object.entries(P8).map(([k,v])=>[k,[v[0],v[0],v[0],v[0],v[1],v[1],v[1],v[1],...v.slice(2)]]));
+const X=-40,mk=on=>BANDS.map((b,i)=>on.includes(i)?0:X);
+PRESETS["Deep sub (20-40)"]=mk([0,1]);
+PRESETS["Kick punch (40-60)"]=mk([2,3]);
+PRESETS["Low bass (60-100)"]=mk([4,5]);
+PRESETS["Bass body (100-150)"]=mk([6,7]);
+const $=id=>document.getElementById(id);
+const fmt=s=>{s=Math.max(0,s|0);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+const fdb=(d,p=1)=>d<=-90?"−∞":(d>0?"+":"")+d.toFixed(p).replace("-","−");
+const toPct=d=>Math.max(0,Math.min(1,(d+60)/60))*100;
+const dbg=d=>d<=-40?0:Math.pow(10,d/20);
+const msg=(t,err)=>{$("msg").textContent=t;$("msg").classList.toggle("err",!!err)};
+
+let state={g:BANDS.map(()=>0),m:BANDS.map(()=>false),s:BANDS.map(()=>false),p:BANDS.map(()=>0),trim:0,mvol:0,lim:true,ceil:-1,bass:0,punch:0,lin:true,kOn:false,kAmt:100,kLo:150,kHi:11000,kStr:85,ab:false,abAmt:70,abSens:60,abTgt:"modern",autoC:BANDS.map(()=>0),tm:false,tmAmt:60,exOn:false,exAmt:40,exF:4000,gB:0,gM:0,gH:0,ag:true,lg:true,lgC:-6,micV:0,echo:25,echoT:220,rev:30};
+const hot=window.claude&&window.claude.hot;
+
+// scale ticks
+const TICKS=[-60,-48,-36,-24,-18,-12,-6,-3,0];
+["scale1","scale2"].forEach(id=>$(id).innerHTML=TICKS.map(t=>`<span style="left:${toPct(t)}%">${t}</span>`).join(""));
+
+// strips
+$("strips").innerHTML=BANDS.map((b,i)=>`
+<div class="strip" id="st${i}" style="--c:${b.c}">
+ <div class="bn">${i+1}. ${b.n}</div>
+ <div class="rg">${b.lo>=1000?b.lo/1000+"k":b.lo}–${b.hi>=1000?b.hi/1000+"k":b.hi} Hz</div>
+ <div class="fm"><div class="vm" title="L"><i id="mL${i}"></i><u id="hL${i}"></u></div><div class="vm" title="R"><i id="mR${i}"></i><u id="hR${i}"></u></div>
+ <input class="fader" id="fd${i}" type="range" min="-40" max="12" step="0.5" value="0" aria-label="${b.n} gain"></div>
+ <div class="db num" id="db${i}">0.0 dB</div>
+ <div class="au" id="au${i}"></div>
+ <div class="rd num">RMS <b id="rL${i}">−∞</b> / <b id="rR${i}">−∞</b><br>Max <b id="pk${i}">−∞</b></div>
+ <div class="share" title="Energy share"><i id="sh${i}"></i></div><div class="rd num" id="shT${i}">0 %</div>
+ <div class="ms"><button class="m" id="mu${i}" aria-pressed="false">M</button><button class="s" id="so${i}" aria-pressed="false">S</button></div>
+ <input class="pan" id="pn${i}" type="range" min="-1" max="1" step="0.05" value="0" aria-label="${b.n} pan">
+ <div class="pl" id="pv${i}">Pan C</div>
+</div>`).join("");
+$("presets").innerHTML=Object.keys(PRESETS).map(k=>`<button data-p="${k}">${k}</button>`).join("");
+
+// ---------- audio graph ----------
+const audio=new Audio();audio.preload="auto";
+let measMute=false,loudHS=null,guardGR=0,bandIn,bandOut,bypassD,curLin=null,bassFx,limiter,curFile=null,saving=false,ctx,inBus,master,monG,bandsG,bypassG,elSrc,liveSrc,liveStream,url,bypass=false,mode="file";
+let inA,kA,outA,specA,nodes=[],exciter=null;
+// Web Audio: lowpass/highpass Q is in dB (Butterworth = -3.01 dB); allpass/shelf Q is linear
+function filt(t,f,q,g=0,c=ctx){const x=c.createBiquadFilter();x.type=t;x.frequency.value=f;x.Q.value=q!=null?q:(t==="lowpass"||t==="highpass"?-3.0103:Math.SQRT1_2);x.gain.value=g;return x}
+// Linkwitz-Riley 4th order crossover tree + allpass phase compensation (bands sum flat)
+function tree(c,input){
+  const chain=(src,fs)=>{let h=src;fs.forEach(f=>{h.connect(f);h=f});return h};
+  // Q per section: LR4 = 2x Butterworth-2; LR8 (sub crossovers <=60 Hz, steeper) = 2x Butterworth-4
+  const QS=f=>f<=150?[1.3066,0.5412]:[Math.SQRT1_2];
+  const dB=q=>20*Math.log10(q);
+  const LPHP=(t,f)=>{const q=QS(f);return[...q,...q].map(x=>filt(t,f,dB(x),0,c))};
+  const heads=[];let rem=input;
+  for(let k=0;k<BANDS.length-1;k++){
+    const f=BANDS[k].hi;
+    heads[k]=chain(rem,LPHP("lowpass",f));
+    rem=chain(rem,LPHP("highpass",f));
+  }
+  heads[BANDS.length-1]=rem;
+  return heads;
+}
+const XQ=f=>f<=150?[1.3066,0.5412]:[Math.SQRT1_2];
+const LASTBASS=BANDS.reduce((a,b,i)=>b.hi<=150?i:a,0);
+// Sum ladder: phase compensation with ONE allpass per crossover (much lighter than per band).
+// Bass group (<=150 Hz) passes through Bass boost + Punch before the rest is added.
+// ---- Linear phase mode: complementary FIR bands (Kaiser windowed sinc). All frequencies keep the same delay. ----
+const FIRN=32767,FIRM=(FIRN-1)/2,firCache={};
+function i0(x){let s=1,t=1;for(let k=1;k<60;k++){t*=(x/(2*k))*(x/(2*k));s+=t;if(t<1e-12*s)break}return s}
+function firBank(sr){
+  if(firCache[sr])return firCache[sr];
+  const N=FIRN,M=FIRM,beta=5.65,ib=i0(beta),w=new Float64Array(N);
+  for(let n=0;n<N;n++){const r=(n-M)/M;w[n]=i0(beta*Math.sqrt(Math.max(0,1-r*r)))/ib}
+  const lp=fc=>{const a=new Float64Array(N),x=2*fc/sr;let s=0;
+    for(let n=0;n<N;n++){const m=n-M;a[n]=w[n]*(m===0?x:Math.sin(Math.PI*x*m)/(Math.PI*m));s+=a[n]}
+    for(let n=0;n<N;n++)a[n]/=s;return a};
+  const L=BANDS.slice(0,-1).map(b=>lp(b.hi));
+  const bufs=BANDS.map((b,k)=>{
+    const d=new Float32Array(N);
+    for(let n=0;n<N;n++){const hi=k<L.length?L[k][n]:(n===M?1:0),lo=k>0?L[k-1][n]:0;d[n]=hi-lo}
+    const ab=new AudioBuffer({length:N,sampleRate:sr,numberOfChannels:1});ab.copyToChannel(d,0);return ab});
+  return firCache[sr]=bufs;
+}
+function firTree(c,input){
+  return firBank(c.sampleRate).map(buf=>{const cv=c.createConvolver();cv.normalize=false;cv.buffer=buf;input.connect(cv);return cv});
+}
+const linDelay=c=>FIRM/c.sampleRate;
+// Light linear-phase engine: band gains/pans are folded into ONE FIR per group (bass group, upper group)
+// instead of 14 separate convolutions.  ~5x less CPU.
+// band gain actually used = user fader + Auto Balance correction (when ON)
+// band gain used = fader + Bass / Mid / High group volume (Sound Modes card)
+function gEff(st,k){if(st.g[k]<=-40)return -40;const o=k<=7?(st.gB||0):k<=10?(st.gM||0):(st.gH||0);return Math.max(-40,Math.min(24,st.g[k]+o))}
+function bandCoefs(st){
+  const anySolo=st.s.some(x=>x);
+  return BANDS.map((b,k)=>{
+    const ge=gEff(st,k),g=(!st.m[k]&&(!anySolo||st.s[k]))?(ge<=-40?0:Math.pow(10,ge/20)):0,p=st.p[k];
+    // Web Audio StereoPanner law for a stereo input
+    if(p<=0){const x=(p+1)*Math.PI/2;return{LL:g,RL:g*Math.cos(x),RR:g*Math.sin(x),LR:0}}
+    const x=p*Math.PI/2;return{LL:g*Math.cos(x),RL:0,RR:g,LR:g*Math.sin(x)};
+  });
+}
+function kernel(sr,ks,cf,key){
+  const bank=firBank(sr),o=new Float32Array(FIRN);let any=false;
+  ks.forEach(k=>{const a=cf[k][key];if(!a)return;any=true;const d=bank[k].getChannelData(0);for(let n=0;n<FIRN;n++)o[n]+=a*d[n]});
+  return any?o:null;
+}
+function convOf(c,arr){const ab=new AudioBuffer({length:FIRN,sampleRate:c.sampleRate,numberOfChannels:1});ab.copyToChannel(arr,0);const cv=c.createConvolver();cv.normalize=false;cv.buffer=ab;return cv}
+// returns {ins:[nodes fed by input], out}
+function firGroup(c,input,ks,st){
+  const cf=bandCoefs(st),hasPan=ks.some(k=>Math.abs(st.p[k])>=0.005),out=c.createGain(),ins=[];
+  if(!hasPan){const kk=kernel(c.sampleRate,ks,cf,"LL");if(kk){const cv=convOf(c,kk);input.connect(cv);ins.push(cv);cv.connect(out)}return{ins,out}}
+  const sp=c.createChannelSplitter(2),m=c.createChannelMerger(2);input.connect(sp);ins.push(sp);m.connect(out);
+  [["LL",0,0],["RL",1,0],["RR",1,1],["LR",0,1]].forEach(([key,i,o])=>{const kk=kernel(c.sampleRate,ks,cf,key);if(kk){const cv=convOf(c,kk);sp.connect(cv,i);cv.connect(m,0,o)}});
+  return{ins,out};
+}
+const BASSK=BANDS.map((b,i)=>i).filter(i=>i<=LASTBASS),HIK=BANDS.map((b,i)=>i).filter(i=>i>LASTBASS);
+function noopComp(c){const d=c.createDynamicsCompressor();d.threshold.value=0;d.ratio.value=1;d.knee.value=0;return d}
+function ladder(c,outs,dest,fx,lin){
+  let acc=c.createGain();outs[0].connect(acc);
+  for(let k=1;k<outs.length;k++){
+    if(k-1===LASTBASS&&fx){acc.connect(fx.input);acc=fx.output}
+    let h=acc;
+    if(!lin&&k<outs.length-1)XQ(BANDS[k].hi).forEach(q=>{const a=filt("allpass",BANDS[k].hi,q,0,c);h.connect(a);h=a});
+    const s=c.createGain();h.connect(s);
+    // the compressor inside Bass FX looks ahead ~6 ms; upper bands pass a do-nothing compressor (ratio 1) to get the exact same delay
+    if(fx&&k>LASTBASS){const d=c.createDynamicsCompressor();d.threshold.value=0;d.ratio.value=1;d.knee.value=0;outs[k].connect(d);d.connect(s)}else outs[k].connect(s);
+    acc=s;
+  }
+  acc.connect(dest);
+}
+// Bass boost (dB) + Punch (slow-attack compression: transient passes, sustain is held back)
+function makeBassFx(c){
+  const input=c.createGain(),boost=c.createGain(),comp=c.createDynamicsCompressor(),mk=c.createGain(),output=c.createGain();
+  comp.ratio.value=4;comp.knee.value=6;comp.attack.value=0.03;comp.release.value=0.15;
+  const slot=c.createGain();
+  input.connect(boost);boost.connect(comp);comp.connect(mk);mk.connect(slot);slot.connect(output);
+  const F={input,output,comp,slot,guard:null,latency:0.006,set(bdb,punch){
+    const thr=-punch*0.3,auto=0.6*-thr*(1-1/4),extra=punch*0.06;
+    comp.threshold.value=thr;
+    const t=c.currentTime||0;
+    if(!t){boost.gain.value=Math.pow(10,bdb/20);mk.gain.value=Math.pow(10,(extra-auto)/20)}
+    boost.gain.setTargetAtTime(Math.pow(10,bdb/20),t,0.02);
+    mk.gain.setTargetAtTime(Math.pow(10,(extra-auto)/20),t,0.02);
+  }};
+  boost.gain.value=Math.pow(10,state.bass/20);
+  F.set(state.bass,state.punch);
+  return F;
+}
+// Auto limiter: brickwall-style compressor + soft clip safety. Ceiling = max output level.
+function softCurve(ceilDb){
+  const n=4096,c=Math.pow(10,ceilDb/20),k=0.8*c,cv=new Float32Array(n);
+  for(let i=0;i<n;i++){const u=(i/(n-1)*2-1)*4,a=Math.abs(u);
+    const y=a<k?a:k+(c-k)*Math.tanh((a-k)/(c-k));cv[i]=(u<0?-y:y)/4}
+  return cv;
+}
+// Hi Exciter: takes only the highs (above From), adds harmonics (2nd + 3rd) with a soft shaper,
+// keeps only the new highs and mixes them back. Louder highs get more sparkle. No latency.
+function exCurve(){const n=2048,cv=new Float32Array(n);for(let i=0;i<n;i++){const u=i/(n-1)*2-1;cv[i]=0.7*u*u+0.6*u*Math.abs(u)}return cv}
+function makeExciter(c,input){
+  const out=c.createGain(),hp=[0,1].map(()=>filt("highpass",4000,-3.0103,0,c)),pre=c.createGain(),sh=c.createWaveShaper(),post=[0,1].map(()=>filt("highpass",4000,-3.0103,0,c)),wet=c.createGain();
+  sh.curve=exCurve();sh.oversample="2x";pre.gain.value=4;wet.gain.value=0;
+  input.connect(out);input.connect(hp[0]);hp[0].connect(hp[1]);hp[1].connect(pre);pre.connect(sh);sh.connect(post[0]);post[0].connect(post[1]);post[1].connect(wet);wet.connect(out);
+  const X={out,set(on,amt,f){const t=c.currentTime||0,g=on?amt/100*2.5:0;
+    [...hp,...post].forEach(x=>x.frequency.setValueAtTime(f,t));
+    if(t)wet.gain.setTargetAtTime(g,t,0.03);else wet.gain.value=g}};
+  X.set(state.exOn,state.exAmt,state.exF);
+  return X;
+}
+function makeLimiter(c,input){
+  const comp=c.createDynamicsCompressor();
+  comp.knee.value=0;comp.ratio.value=20;comp.attack.value=0.001;comp.release.value=0.12;
+  const pre=c.createGain();pre.gain.value=0.25;
+  const sh=c.createWaveShaper();sh.oversample="none";
+  const post=c.createGain();post.gain.value=4;
+  const wet=c.createGain(),dry=c.createGain(),out=c.createGain();wet.gain.value=state.lim?1:0;dry.gain.value=state.lim?0:1;
+  input.connect(comp);comp.connect(pre);pre.connect(sh);sh.connect(post);post.connect(wet);wet.connect(out);
+  input.connect(dry);dry.connect(out);
+  const L={comp,out,on:true,set(on,ceil){
+    L.on=on;const thr=ceil-1.5;comp.threshold.value=thr;sh.curve=softCurve(ceil);
+    // Web Audio adds automatic makeup gain = 0.6*|thr|*(1-1/ratio) dB; remove it so the level stays the same
+    pre.gain.value=0.25*Math.pow(10,-(0.6*-thr*(1-1/20))/20);
+    const t=c.currentTime||0;
+    if(c.currentTime!=null&&c.state!=="closed"){wet.gain.setTargetAtTime(on?1:0,t,0.02);dry.gain.setTargetAtTime(on?0:1,t,0.02)}else{wet.gain.value=on?1:0;dry.gain.value=on?0:1}
+  }};
+  L.set(state.lim,state.ceil);
+  return L;
+}
+// ---- Karaoke vocal remover: L' = L - a*BP(M), R' = R - a*BP(M), M=(L+R)/2.  Linear-phase FIR band-pass, so the
+// centre (voice) cancels cleanly inside From-To while bass and top end stay.  Latency KN/2 samples.
+const KN=2047,KM=(KN-1)/2;
+function bpFir(sr,lo,hi){
+  const N=KN,M=KM,beta=6,ib=i0(beta),o=new Float32Array(N);
+  const lp=fc=>{const a=new Float64Array(N),x=2*fc/sr;let s=0;
+    for(let n=0;n<N;n++){const m=n-M,r=m/M,w=i0(beta*Math.sqrt(Math.max(0,1-r*r)))/ib;a[n]=w*(m===0?x:Math.sin(Math.PI*x*m)/(Math.PI*m));s+=a[n]}
+    for(let n=0;n<N;n++)a[n]/=s;return a};
+  const H=lp(hi),L=lp(lo);for(let n=0;n<N;n++)o[n]=H[n]-L[n];return o;
+}
+function bufOf(c,arr){const ab=new AudioBuffer({length:arr.length,sampleRate:c.sampleRate,numberOfChannels:1});ab.copyToChannel(arr,0);return ab}
+// ---- Spectral vocal remover (AudioWorklet, STFT 4096 / hop 1024) ----
+// For every frequency bin it measures how "centre" the sound is (L and R same level and phase).
+// Only the centre part is subtracted, so instruments panned to one side keep their full level,
+// and slightly-off-centre vocals / doubled vocals are removed too.  Strength = how wide "centre" is.
+const KW_N=4096,KW_LAT=4096;
+const KW_CODE=`
+class KaraokeProc extends AudioWorkletProcessor{
+ constructor(o){super();const N=${KW_N},H=N/4;this.N=N;this.H=H;
+  this.p={amt:1,lo:150,hi:11000,str:75};Object.assign(this.p,(o.processorOptions||{}));
+  this.port.onmessage=e=>Object.assign(this.p,e.data);
+  this.iL=new Float64Array(N);this.iR=new Float64Array(N);this.aL=new Float64Array(N);this.aR=new Float64Array(N);
+  this.oL=new Float32Array(H);this.oR=new Float32Array(H);this.c=0;
+  this.re=new Float64Array(N);this.im=new Float64Array(N);this.pm=new Float32Array(N/2+1);
+  this.w=new Float64Array(N);for(let n=0;n<N;n++)this.w[n]=Math.sqrt(0.5-0.5*Math.cos(2*Math.PI*n/N));
+  this.rev=new Uint32Array(N);const b=Math.log2(N);for(let i=0;i<N;i++){let r=0;for(let k=0;k<b;k++)r|=((i>>k)&1)<<(b-1-k);this.rev[i]=r}
+  this.cs=new Float64Array(N/2);this.sn=new Float64Array(N/2);for(let i=0;i<N/2;i++){this.cs[i]=Math.cos(2*Math.PI*i/N);this.sn[i]=Math.sin(2*Math.PI*i/N)}
+ }
+ fft(re,im,inv){const N=this.N,rv=this.rev;
+  for(let i=0;i<N;i++){const j=rv[i];if(j>i){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+  for(let s=2;s<=N;s<<=1){const h=s>>1,st=N/s;
+   for(let i=0;i<N;i+=s)for(let k=0;k<h;k++){const c=this.cs[k*st],sn=inv?this.sn[k*st]:-this.sn[k*st];
+    const a=i+k,b=a+h,tr=re[b]*c-im[b]*sn,ti=re[b]*sn+im[b]*c;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti}}}
+ frame(){const N=this.N,H=this.H,re=this.re,im=this.im,w=this.w,P=this.p,sr=sampleRate;
+  for(let n=0;n<N;n++){re[n]=this.iL[n]*w[n];im[n]=this.iR[n]*w[n]}
+  this.fft(re,im,false);
+  const ex=1+(100-P.str)/100*15,lo=P.lo,hi=P.hi;
+  for(let k=0;k<=N/2;k++){
+   const j=(N-k)%N,ar=re[k],ai=im[k],br=re[j],bi=-im[j];
+   let Lr=(ar+br)/2,Li=(ai+bi)/2,Rr=(ai-bi)/2,Ri=-(ar-br)/2;
+   const f=k*sr/N;let e=0;
+   if(f>=lo&&f<=hi)e=1;else if(f>lo*0.8&&f<lo)e=(f-lo*0.8)/(lo*0.2);else if(f>hi&&f<hi*1.25)e=1-(f-hi)/(hi*0.25);
+   let m=0;
+   if(e>0){const d=Lr*Lr+Li*Li+Rr*Rr+Ri*Ri;if(d>1e-18){const s=2*(Lr*Rr+Li*Ri)/d;if(s>0)m=Math.pow(s,ex)}}
+   m=0.65*m+0.35*this.pm[k];this.pm[k]=m;m*=e*P.amt;
+   const g=1-m;Lr*=g;Li*=g;Rr*=g;Ri*=g; // bin is 'centre' (same phase in L and R, even if a bit panned): turn it down
+   re[k]=Lr-Ri;im[k]=Li+Rr;if(j!==k){re[j]=Lr+Ri;im[j]=-Li+Rr}
+  }
+  this.fft(re,im,true);
+  for(let n=0;n<N;n++){this.aL[n]+=re[n]/N*w[n];this.aR[n]+=im[n]/N*w[n]}
+  for(let n=0;n<H;n++){this.oL[n]=this.aL[n]/2;this.oR[n]=this.aR[n]/2}
+  this.aL.copyWithin(0,H);this.aR.copyWithin(0,H);this.aL.fill(0,N-H);this.aR.fill(0,N-H);
+  this.iL.copyWithin(0,H);this.iR.copyWithin(0,H);
+ }
+ process(ins,outs){const i=ins[0],o=outs[0],L=i[0],R=i[1]||i[0],n=o[0].length,N=this.N,H=this.H;
+  for(let k=0;k<n;k++){
+   o[0][k]=this.oL[this.c];o[1][k]=this.oR[this.c];
+   this.iL[N-H+this.c]=L?L[k]:0;this.iR[N-H+this.c]=R?R[k]:0;
+   if(++this.c===H){this.frame();this.c=0}
+  }
+  return true}
+}
+registerProcessor("karaoke-proc",KaraokeProc);
+// Smart Tamer: 3-way Linkwitz-Riley split (150 Hz / 5 kHz, sums flat), follows short (80 ms) and long (6 s)
+// level of Low and High compared with Mid. When Low or High suddenly jumps above its usual balance, only that part is turned down.
+class Bq{constructor(t,f,sr){const w=2*Math.PI*f/sr,c=Math.cos(w),a=Math.sin(w)/(2*Math.SQRT1_2);let b0,b1,b2,a0=1+a,a1=-2*c,a2=1-a;
+  if(t==="lp"){b0=(1-c)/2;b1=1-c;b2=(1-c)/2}else if(t==="hp"){b0=(1+c)/2;b1=-(1+c);b2=(1+c)/2}else{b0=1-a;b1=-2*c;b2=1+a}
+  this.b0=b0/a0;this.b1=b1/a0;this.b2=b2/a0;this.a1=a1/a0;this.a2=a2/a0;this.z1=0;this.z2=0}
+ run(x){const y=this.b0*x+this.z1;this.z1=this.b1*x-this.a1*y+this.z2;this.z2=this.b2*x-this.a2*y;return y}}
+class TamerProc extends AudioWorkletProcessor{
+ constructor(o){super();const sr=sampleRate;this.p={amt:0.6};Object.assign(this.p,(o.processorOptions||{}));this.port.onmessage=e=>Object.assign(this.p,e.data);
+  const mk=()=>({l:[new Bq("lp",150,sr),new Bq("lp",150,sr),new Bq("ap",5000,sr)],r:[new Bq("hp",150,sr),new Bq("hp",150,sr)],m:[new Bq("lp",5000,sr),new Bq("lp",5000,sr)],h:[new Bq("hp",5000,sr),new Bq("hp",5000,sr)]});
+  this.ch=[mk(),mk()];this.as=1-Math.exp(-1/(0.08*sr));this.al=1-Math.exp(-1/(6*sr));
+  this.sL=1e-9;this.sM=1e-9;this.sH=1e-9;this.lL=1e-9;this.lM=1e-9;this.lH=1e-9;this.rL=0;this.rH=0;this.n=0;this.t=0}
+ process(ins,outs){const i=ins[0],o=outs[0],n=o[0].length,P=this.p;
+  const inL=i[0],inR=i[1]||i[0];if(!inL){o[0].fill(0);o[1].fill(0);return true}
+  const gL0=Math.pow(10,-this.rL/20),gH0=Math.pow(10,-this.rH/20);
+  // decide this block's reduction from the envelopes so far
+  // usual balance = slow follower of the Low/Mid and High/Mid ratio that rises slowly (30 s) and falls fast (2 s),
+  // so it sits at the song's normal balance, not at its loud moments
+  const rsL=10*Math.log10(this.sL/this.sM),rsH=10*Math.log10(this.sH/this.sM),bt=n/sampleRate;
+  if(this.uL===undefined&&this.t>0.5){this.uL=rsL;this.uH=rsH}
+  if(this.uL!==undefined){const up=1-Math.exp(-bt/30),dn=1-Math.exp(-bt/2);
+   this.uL+=(rsL-this.uL)*(rsL>this.uL?up:dn);this.uH+=(rsH-this.uH)*(rsH>this.uH?up:dn)}
+  const exL=this.uL===undefined?0:rsL-this.uL-2,exH=this.uH===undefined?0:rsH-this.uH-2;
+  const live=this.sM>1e-7&&this.t>1.5;
+  const tL=live&&exL>0?Math.min(12,exL*P.amt*1.5):0,tH=live&&exH>0?Math.min(12,exH*P.amt*1.5):0;
+  const blk=n/sampleRate,aa=1-Math.exp(-blk/0.03),ar=1-Math.exp(-blk/0.35);
+  this.rL+=(tL-this.rL)*(tL>this.rL?aa:ar);this.rH+=(tH-this.rH)*(tH>this.rH?aa:ar);
+  const gL1=Math.pow(10,-this.rL/20),gH1=Math.pow(10,-this.rH/20);
+  for(let k=0;k<n;k++){const f=k/n,gl=gL0+(gL1-gL0)*f,gh=gH0+(gH1-gH0)*f;let pl=0,pm=0,ph=0;
+   for(let c=0;c<2;c++){const x=c?inR[k]:inL[k],s=this.ch[c];
+    let lo=s.l[2].run(s.l[1].run(s.l[0].run(x)));let rest=s.r[1].run(s.r[0].run(x));
+    const mi=s.m[1].run(s.m[0].run(rest)),hi=s.h[1].run(s.h[0].run(rest));
+    pl+=lo*lo;pm+=mi*mi;ph+=hi*hi;o[c][k]=lo*gl+mi+hi*gh}
+   this.sL+=(pl-this.sL)*this.as;this.sM+=(pm-this.sM)*this.as;this.sH+=(ph-this.sH)*this.as;
+   this.lL+=(pl-this.lL)*this.al;this.lM+=(pm-this.lM)*this.al;this.lH+=(ph-this.lH)*this.al;
+   this.sL=Math.max(this.sL,1e-12);this.sM=Math.max(this.sM,1e-12);this.sH=Math.max(this.sH,1e-12);this.lL=Math.max(this.lL,1e-12);this.lM=Math.max(this.lM,1e-12);this.lH=Math.max(this.lH,1e-12)}
+  this.t+=blk;if(++this.n%15===0)this.port.postMessage({rL:this.rL,rH:this.rH});
+  return true}
+}
+registerProcessor("tamer-proc",TamerProc);
+// ESP32 tap: adaptive resample to the ESP32 rate with a 32-tap windowed-sinc interpolator
+// (flat to 18 kHz even while the drift correction moves the ratio), 16-bit packets (A5 5A/5D len data sum8)
+class TapProc extends AudioWorkletProcessor{
+ constructor(o){super();const P=o.processorOptions;this.out=P.rate;this.base=sampleRate/P.rate;this.step=this.base;this.pos=0;
+  this.mono=!!P.mono;this.F=this.mono?512:256;this.buf=new Int16Array(this.mono?this.F:this.F*2);this.n=0;
+  const N=32,PH=512,D=N/2,beta=7,fc=0.98*Math.min(1,P.rate/sampleRate);this.N=N;this.PH=PH;
+  const i0=x=>{let s=1,t=1;for(let k=1;k<40;k++){t*=(x/(2*k))*(x/(2*k));s+=t}return s},ib=i0(beta);
+  this.tab=new Float32Array((PH+1)*N);
+  for(let p=0;p<=PH;p++){const t=p/PH;let sum=0;
+   for(let k=0;k<N;k++){const x=t+(N-1-D)-k,u=x/(D+0.5),w=i0(beta*Math.sqrt(Math.max(0,1-u*u)))/ib,s=x===0?1:Math.sin(Math.PI*fc*x)/(Math.PI*fc*x);const v=fc*s*w;this.tab[p*N+k]=v;sum+=v}
+   for(let k=0;k<N;k++)this.tab[p*N+k]/=sum}
+  this.hL=new Float32Array(N*2);this.hR=new Float32Array(N*2);this.hp=0;   // doubled history = no wrap in the inner loop
+  this.port.onmessage=e=>{if(e.data.trim!==undefined)this.step=this.base*(1+e.data.trim)}}
+ push(l,r){l=l<-1?-1:l>1?1:l;r=r<-1?-1:r>1?1:r;const b=this.buf;if(this.mono){const m=(l+r)*0.5;b[this.n]=m<0?m*32768:m*32767}else{const n=this.n*2;b[n]=l<0?l*32768:l*32767;b[n+1]=r<0?r*32768:r*32767}
+  if(++this.n===this.F){const len=this.mono?this.F*2:this.F*4,p=new Uint8Array(len+5),d=new Uint8Array(b.buffer);p[0]=0xA5;p[1]=this.mono?0x5D:0x5A;p[2]=len&255;p[3]=len>>8;let s=0;
+   for(let j=0;j<len;j++){p[4+j]=d[j];s+=d[j]}p[4+len]=s&255;this.port.postMessage(p,[p.buffer]);this.n=0}}
+ process(ins){const i=ins[0],L=i[0];if(!L)return true;const R=i[1]||L,N=this.N,PH=this.PH,tab=this.tab,hL=this.hL,hR=this.hR;
+  for(let k=0;k<L.length;k++){
+   const q=this.hp;hL[q]=hL[q+N]=L[k];hR[q]=hR[q+N]=R[k];this.hp=(q+1)%N;const o=this.hp;  // o..o+N-1 = oldest..newest
+   while(this.pos<1){const ph=Math.round(this.pos*PH)*N;let yl=0,yr=0;
+    for(let j=0;j<N;j++){const c=tab[ph+j];yl+=c*hL[o+j];yr+=c*hR[o+j]}
+    this.push(yl,yr);this.pos+=this.step}
+   this.pos-=1}
+  return true}
+}
+registerProcessor("tap-proc",TapProc);
+// Bass Guard: zero-latency peak limiter for the bass group (20-150 Hz). Threshold is set from the main thread
+// so the bass never goes above "Bass ceiling" at the output, however high Master is turned up.
+class GuardProc extends AudioWorkletProcessor{
+ constructor(){super();const sr=sampleRate;this.thr=1;this.on=false;this.env=0;this.mx=0;this.n=0;
+  this.at=1-Math.exp(-1/(0.004*sr));this.rl=1-Math.exp(-1/(0.25*sr));
+  this.port.onmessage=e=>{const d=e.data;if(d.thr!==undefined)this.thr=Math.pow(10,d.thr/20);if(d.on!==undefined)this.on=d.on}}
+ process(ins,outs){const i=ins[0],o=outs[0];if(!i||!i[0])return true;
+  const L=i[0],R=i[1]||L,oL=o[0],oR=o[1]||o[0],thr=this.thr;let g=1,mn=1;
+  for(let k=0;k<L.length;k++){const a=Math.max(Math.abs(L[k]),Math.abs(R[k]));
+   this.env+=(a>this.env?this.at:this.rl)*(a-this.env);
+   g=(this.on&&this.env>thr)?Math.pow(thr/this.env,0.9):1;if(g<mn)mn=g;   // ratio 10:1
+   oL[k]=L[k]*g;if(o[1])oR[k]=R[k]*g}
+  if(mn<this.mx||this.mx===0)this.mx=mn;
+  if(++this.n>=34){this.port.postMessage({gr:20*Math.log10(this.mx||1)});this.n=0;this.mx=0}
+  return true}
+}
+registerProcessor("guard-proc",GuardProc);
+// Auto Balance engine: STFT 4096 / hop 1024. Measures each band's level (time window set by Sensitivity),
+// compares with the target curve and turns each band smoothly up/down (zero-phase gains, so no phase smear).
+class AutoEqProc extends AudioWorkletProcessor{
+ constructor(o){super();const N=4096,H=1024,sr=sampleRate,P=o.processorOptions||{};this.N=N;this.H=H;
+  this.bands=P.bands;this.nb=this.bands.length;this.tr=P.tr||new Array(this.nb).fill(0);this.amt=P.amt??0.7;this.setSens(P.sens??60);
+  this.E=new Float64Array(this.nb);this.G=new Float64Array(this.nb);this.have=false;
+  if(P.init)this.seed(P.init);
+  this.port.onmessage=e=>{const d=e.data;if(d.tr)this.tr=d.tr;if(d.amt!==undefined)this.amt=d.amt;if(d.sens!==undefined)this.setSens(d.sens);
+   if(d.init)this.seed(d.init);if(d.reset){this.E.fill(0);this.have=false}};
+  this.iL=new Float64Array(N);this.iR=new Float64Array(N);this.aL=new Float64Array(N);this.aR=new Float64Array(N);
+  this.oL=new Float32Array(H);this.oR=new Float32Array(H);this.c=0;this.n=0;
+  this.re=new Float64Array(N);this.im=new Float64Array(N);
+  this.w=new Float64Array(N);for(let n=0;n<N;n++)this.w[n]=Math.sqrt(0.5-0.5*Math.cos(2*Math.PI*n/N));
+  this.rev=new Uint32Array(N);const b=Math.log2(N);for(let i=0;i<N;i++){let r=0;for(let k=0;k<b;k++)r|=((i>>k)&1)<<(b-1-k);this.rev[i]=r}
+  this.cs=new Float64Array(N/2);this.sn=new Float64Array(N/2);for(let i=0;i<N/2;i++){this.cs[i]=Math.cos(2*Math.PI*i/N);this.sn[i]=Math.sin(2*Math.PI*i/N)}
+  // bin -> band (for measuring) and bin -> interpolation between band centres (for gain)
+  this.bb=new Int16Array(N/2+1).fill(-1);this.j0=new Int16Array(N/2+1);this.wt=new Float32Array(N/2+1);
+  const fc=this.bands.map(([l,h])=>Math.sqrt(l*h));
+  for(let k=1;k<=N/2;k++){const f=k*sr/N;
+   for(let i=0;i<this.nb;i++)if(f>=this.bands[i][0]&&f<this.bands[i][1]){this.bb[k]=i;break}
+   if(f<=fc[0]){this.j0[k]=0;this.wt[k]=0}else if(f>=fc[this.nb-1]){this.j0[k]=this.nb-2;this.wt[k]=1}
+   else{let j=0;while(f>=fc[j+1])j++;this.j0[k]=j;this.wt[k]=Math.log(f/fc[j])/Math.log(fc[j+1]/fc[j])}}
+  this.gb=new Float32Array(N/2+1).fill(1);
+ }
+ setSens(s){this.sens=s;const sr=sampleRate,hs=this.H/sr,ta=30*Math.pow(0.05,s/100),tg=Math.max(0.3,ta/3);
+  this.aa=1-Math.exp(-hs/ta);this.ag=1-Math.exp(-hs/tg);this.boost=4+4*s/100;this.cut=8+6*s/100}
+ seed(E){for(let i=0;i<this.nb;i++)this.E[i]=E[i];this.have=true;this.scale=true;const c=this.corr();if(c)for(let i=0;i<this.nb;i++)this.G[i]=c[i]*this.amt}
+ corr(){const nb=this.nb,E=this.E;let tot=0;for(let i=0;i<nb;i++)tot+=E[i];if(!(tot>1e-14))return null;
+  const meas=[],d=[];for(let i=0;i<nb;i++){meas[i]=10*Math.log10(E[i]/tot+1e-15);d[i]=this.tr[i]-meas[i]}
+  const anc=(d[8]+d[9]+d[10])/3;for(let i=0;i<nb;i++)d[i]-=anc;
+  const s=d.map((x,k)=>0.25*(k>0?d[k-1]:x)+0.5*x+0.25*(k<nb-1?d[k+1]:x));
+  return s.map((x,k)=>{let mx=(k<=1||k===nb-1)?Math.min(3,this.boost):this.boost;if(meas[k]<this.tr[k]-25)mx=0;return Math.max(-this.cut,Math.min(mx,x))})}
+ fft(re,im,inv){const N=this.N,rv=this.rev;
+  for(let i=0;i<N;i++){const j=rv[i];if(j>i){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+  for(let s=2;s<=N;s<<=1){const h=s>>1,st=N/s;
+   for(let i=0;i<N;i+=s)for(let k=0;k<h;k++){const c=this.cs[k*st],sn=inv?this.sn[k*st]:-this.sn[k*st];
+    const a=i+k,b=a+h,tr=re[b]*c-im[b]*sn,ti=re[b]*sn+im[b]*c;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti}}}
+ frame(){const N=this.N,H=this.H,re=this.re,im=this.im,w=this.w,nb=this.nb;
+  for(let n=0;n<N;n++){re[n]=this.iL[n]*w[n];im[n]=this.iR[n]*w[n]}
+  this.fft(re,im,false);
+  // measure band power (L and R separated from the packed FFT)
+  const P=new Float64Array(nb);let tot=0;
+  for(let k=1;k<N/2;k++){const j=N-k,ar=re[k],ai=im[k],br=re[j],bi=-im[j];
+   const Lr=(ar+br)/2,Li=(ai+bi)/2,Rr=(ai-bi)/2,Ri=-(ar-br)/2,p=Lr*Lr+Li*Li+Rr*Rr+Ri*Ri,b=this.bb[k];if(b>=0){P[b]+=p;tot+=p}}
+  if(tot>1e-6&&this.scale){let s=0;for(let i=0;i<nb;i++)s+=this.E[i];if(s>0)for(let i=0;i<nb;i++)this.E[i]*=tot/s;this.scale=false}  // seed from file analysis -> same scale as live frames
+  if(tot>1e-6){const a=this.have?this.aa:1;for(let i=0;i<nb;i++)this.E[i]+=(P[i]-this.E[i])*a;this.have=true}
+  const c=this.have?this.corr():null;
+  for(let i=0;i<nb;i++){const t=c?c[i]*this.amt:0;this.G[i]+=(t-this.G[i])*this.ag}
+  // per-bin gain, interpolated between band centres on a log-frequency scale
+  const gb=this.gb;
+  for(let k=0;k<=N/2;k++){const j=this.j0[k],t=this.wt[k],g=this.G[j]+(this.G[j+1]-this.G[j])*t;gb[k]=Math.pow(10,g/20)}
+  for(let k=0;k<=N/2;k++){const g=gb[k];re[k]*=g;im[k]*=g;if(k>0&&k<N/2){re[N-k]*=g;im[N-k]*=g}}
+  this.fft(re,im,true);
+  for(let n=0;n<N;n++){this.aL[n]+=re[n]/N*w[n];this.aR[n]+=im[n]/N*w[n]}
+  for(let n=0;n<H;n++){this.oL[n]=this.aL[n]/2;this.oR[n]=this.aR[n]/2}
+  this.aL.copyWithin(0,H);this.aR.copyWithin(0,H);this.aL.fill(0,N-H);this.aR.fill(0,N-H);
+  this.iL.copyWithin(0,H);this.iR.copyWithin(0,H);
+  if(++this.n%8===0)this.port.postMessage({G:Array.from(this.G)});
+ }
+ process(ins,outs){const i=ins[0],o=outs[0],L=i[0],R=i[1]||i[0],n=o[0].length,N=this.N,H=this.H;
+  for(let k=0;k<n;k++){o[0][k]=this.oL[this.c];o[1][k]=this.oR[this.c];
+   this.iL[N-H+this.c]=L?L[k]:0;this.iR[N-H+this.c]=R?R[k]:0;if(++this.c===H){this.frame();this.c=0}}
+  return true}
+}
+registerProcessor("autoeq-proc",AutoEqProc);`;
+let kwURL=null;const kwReady=new WeakMap();
+async function kwLoad(c){
+  if(!kwURL)kwURL=URL.createObjectURL(new Blob([KW_CODE],{type:"application/javascript"}));
+  // blob: works on https pages; a local file (file://) needs a data: URL
+  const dataURL="data:application/javascript;base64,"+btoa(unescape(encodeURIComponent(KW_CODE)));
+  if(!kwReady.has(c))kwReady.set(c,(c.audioWorklet?c.audioWorklet.addModule(kwURL).catch(()=>c.audioWorklet.addModule(dataURL)):Promise.reject()).then(()=>true,()=>false));
+  return kwReady.get(c);
+}
+function kwNode(c,st){
+  return new AudioWorkletNode(c,"karaoke-proc",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:"explicit",channelInterpretation:"speakers",
+    processorOptions:{amt:st.kAmt/100,lo:st.kLo,hi:st.kHi,str:st.kStr}});
+}
+let kwOK=null; // true = spectral remover available
+function trNorm(){const T=targetBands(state.abTgt),Tt=10*Math.log10(T.reduce((a,t)=>a+Math.pow(10,t/10),0));return T.map(t=>t-Tt)}
+function aeNode(c,st,init){return new AudioWorkletNode(c,"autoeq-proc",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:"explicit",channelInterpretation:"speakers",
+  processorOptions:{bands:BANDS.map(b=>[b.lo,b.hi]),tr:trNorm(),amt:st.abAmt/100,sens:st.abSens,init:init||null}})}
+function tmNode(c,st){return new AudioWorkletNode(c,"tamer-proc",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:"explicit",channelInterpretation:"speakers",processorOptions:{amt:st.tmAmt/100}})}
+function makeKaraoke(c,input,st){
+  const out=c.createGain();
+  const dz=new Float32Array(KN);dz[KM]=1;
+  const d=c.createConvolver();d.normalize=false;d.buffer=bufOf(c,dz);input.connect(d);d.connect(out);
+  const mono=c.createGain();mono.channelCount=1;mono.channelCountMode="explicit";mono.channelInterpretation="speakers";input.connect(mono);
+  const bp=c.createConvolver();bp.normalize=false;bp.buffer=bufOf(c,bpFir(c.sampleRate,st.kLo,st.kHi));mono.connect(bp);
+  const neg=c.createGain();neg.gain.value=-st.kAmt/100;bp.connect(neg);neg.connect(out);
+  return{out,ins:[d,mono],neg,key:st.kLo+"/"+st.kHi};
+}
+function stereoAn(src,size){const sp=ctx.createChannelSplitter(2);src.connect(sp);const L=ctx.createAnalyser(),R=ctx.createAnalyser();L.fftSize=R.fftSize=size;sp.connect(L,0);sp.connect(R,1);return{L,R,bL:new Float32Array(size),bR:new Float32Array(size)}}
+function ensure(){
+  if(ctx)return;
+  {const AC=window.AudioContext||window.webkitAudioContext;try{ctx=new AC({latencyHint:"playback",sampleRate:44100})}catch(e){ctx=new AC({latencyHint:"playback"})}}  // 44.1 kHz = same as the ESP32 link, no rate conversion
+  inBus=ctx.createGain();inBus.channelCount=2;inBus.channelCountMode="explicit";inBus.channelInterpretation="speakers";
+  inBus.gain.value=dbg(state.trim);
+  master=ctx.createGain();master.gain.value=dbg(state.mvol);
+  loudHS=ctx.createBiquadFilter();loudHS.type="highshelf";loudHS.frequency.value=5000;loudHS.gain.value=0;master.connect(loudHS);
+  exciter=makeExciter(ctx,loudHS);limiter=makeLimiter(ctx,exciter.out);
+  monG=ctx.createGain();limiter.out.connect(monG);monG.connect(ctx.destination);
+  bandsG=ctx.createGain();bypassG=ctx.createGain();bypassG.gain.value=0;
+  bandsG.connect(master);bypassG.connect(master);inBus.connect(bypassG);
+  inA=stereoAn(inBus,2048);
+  const kh=filt("highpass",38,0.5),ks=filt("highshelf",1500,0.7,4);inBus.connect(kh);kh.connect(ks);
+  kA=stereoAn(ks,16384);
+  outA=stereoAn(limiter.out,2048);
+  specA=ctx.createAnalyser();specA.fftSize=4096;specA.smoothingTimeConstant=.75;limiter.out.connect(specA);
+  bandIn=ctx.createGain();routeK();
+  bmA=stereoAn(bandIn,8192);bmA.L.smoothingTimeConstant=bmA.R.smoothingTimeConstant=0.5;bmA.fL=new Float32Array(4096);bmA.fR=new Float32Array(4096);
+  kwLoad(ctx).then(ok=>{kwOK=ok;routeK();routeTm();attachGuard()});
+  inBus.disconnect(bypassG);
+  buildBands();
+  apply();requestAnimationFrame(draw);
+}
+function buildBands(){
+  if(bandOut){bandIn.disconnect();bandOut.disconnect()}
+  bandOut=ctx.createGain();bandOut.connect(bandsG);
+  curLin=state.lin;
+  // IIR band tree is only needed for the sound in normal mode (meters now come from one FFT analyser)
+  const heads=curLin?null:tree(ctx,bandIn);
+  // bypass ("Original") path gets the same delay as the bands so A/B switching does not jump
+  if(bypassD)inBus.disconnect(bypassD);
+  if(curLin){bypassD=ctx.createConvolver();bypassD.normalize=false;const ab=new AudioBuffer({length:FIRM+1,sampleRate:ctx.sampleRate,numberOfChannels:1});const z=new Float32Array(FIRM+1);z[FIRM]=1;ab.copyToChannel(z,0);bypassD.buffer=ab}
+  else bypassD=ctx.createGain();
+  inBus.connect(bypassD);bypassD.connect(bypassG);
+  nodes=BANDS.map((b,i)=>{
+    if(curLin)return{hL:-90,hR:-90,mx:-90};
+    const gain=ctx.createGain(),pan=ctx.createStereoPanner();heads[i].connect(gain);gain.connect(pan);
+    return{gain,pan,hL:-90,hR:-90,mx:-90};
+  });
+  bassFx=makeBassFx(ctx);attachGuard();
+  fir=null;
+  if(!curLin){ladder(ctx,nodes.map(n=>n.pan),bandOut,bassFx,false);return}
+  const hiSum=noopComp(ctx);bassFx.output.connect(bandOut);hiSum.connect(bandOut);
+  fir={hiSum,cur:null,timer:0};swapFir();
+}
+let aeNd=null,abG=BANDS.map(()=>0),dragging={},bmA=null,fir=null,kStage=null,kTimer=0,tamer=null;
+function routeTm(){
+  if(!ctx)return;
+  bandsG.disconnect();if(tamer){tamer.disconnect();tamer=null}
+  if(state.tm&&kwOK){tamer=tmNode(ctx,state);tamer.port.onmessage=e=>{tmShow(e.data.rL,e.data.rH)};bandsG.connect(tamer);tamer.connect(master)}
+  else{bandsG.connect(master);tmShow(0,0)}
+  $("tmMode").textContent=state.tm&&!kwOK&&kwOK!==null?"Me browser eke Tamer eka wada karanne naha":"";
+}
+function tmShow(a,b){$("tmL").style.width=Math.min(100,a/12*100)+"%";$("tmH").style.width=Math.min(100,b/12*100)+"%";$("tmLV").textContent=a<0.05?"0.0 dB":fdb(-a)+" dB";$("tmHV").textContent=b<0.05?"0.0 dB":fdb(-b)+" dB"}
+function routeK(){
+  if(!ctx||!bandIn)return;
+  try{inBus.disconnect(bandIn)}catch(e){}
+  if(kStage){kStage.ins.forEach(n=>{try{inBus.disconnect(n)}catch(e){}});kStage.out.disconnect();kStage=null}
+  if(aeNd){aeNd.disconnect();aeNd=null}
+  const dest=(state.ab&&kwOK)?(aeNd=aeNode(ctx,state,abE),aeNd.port.onmessage=e=>abShow(e.data.G),aeNd.connect(bandIn),aeNd):bandIn;
+  if(state.kOn){
+    if(kwOK){const nd=kwNode(ctx,state);inBus.connect(nd);nd.connect(dest);kStage={out:nd,ins:[nd],node:nd,key:"spec"}}
+    else{kStage=makeKaraoke(ctx,inBus,state);kStage.out.connect(dest)}
+  }else{inBus.connect(dest);if(dest!==bandIn)kStage={out:{disconnect(){}},ins:[dest],key:null}}
+  if(!state.ab)abShow(null);
+  $("kMode").textContent=state.kOn?(kwOK?"Spectral mode (hondama)":"Basic mode"):"";
+}
+function updK(){
+  if(!ctx)return;
+  if(kStage&&kStage.node&&state.kOn){kStage.node.port.postMessage({amt:state.kAmt/100,lo:state.kLo,hi:state.kHi,str:state.kStr});return}
+  const want=state.kOn?(kwOK?"spec":state.kLo+"/"+state.kHi):null,have=kStage?kStage.key:null;
+  if(want!==have){if(!kTimer)kTimer=setTimeout(()=>{kTimer=0;routeK()},150)}
+  else if(kStage&&kStage.neg)kStage.neg.gain.setTargetAtTime(-state.kAmt/100,ctx.currentTime,0.02);
+}
+// ---- Mic chain (live only): mic -> gain -> dry + echo + reverb -> master (goes through limiter) ----
+let mic=null;
+function revIR(c){const n=Math.round(c.sampleRate*1.8),ab=new AudioBuffer({length:n,sampleRate:c.sampleRate,numberOfChannels:2});
+  for(let ch=0;ch<2;ch++){const d=ab.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)*0.25}return ab}
+async function micStart(){
+  ensure();if(ctx.state==="suspended")await ctx.resume();
+  const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  const src=ctx.createMediaStreamSource(s),g=ctx.createGain(),out=ctx.createGain();
+  const dl=ctx.createDelay(1),fb=ctx.createGain(),ew=ctx.createGain(),cv=ctx.createConvolver(),rw=ctx.createGain(),an=ctx.createAnalyser();an.fftSize=1024;
+  cv.buffer=revIR(ctx);
+  src.connect(g);g.connect(out);g.connect(an);
+  g.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(ew);ew.connect(out);
+  g.connect(cv);cv.connect(rw);rw.connect(out);
+  out.connect(master);
+  mic={s,src,g,out,dl,fb,ew,rw,an,b:new Float32Array(1024)};updMic();
+}
+function micStop(){if(!mic)return;mic.s.getTracks().forEach(t=>t.stop());mic.out.disconnect();mic.src.disconnect();mic=null}
+function updMic(){
+  if(!mic)return;const t=ctx.currentTime;
+  mic.g.gain.setTargetAtTime(dbg(state.micV),t,0.02);
+  mic.dl.delayTime.setTargetAtTime(state.echoT/1000,t,0.05);
+  mic.fb.gain.setTargetAtTime(0.25+state.echo/100*0.3,t,0.02);
+  mic.ew.gain.setTargetAtTime(state.echo/100*0.7,t,0.02);
+  mic.rw.gain.setTargetAtTime(state.rev/100*0.9,t,0.02);
+}
+function firSig(){return JSON.stringify(bandCoefs(state).map(c=>[c.LL,c.RL,c.RR,c.LR].map(v=>Math.round(v*2000))))}
+function swapFir(){
+  if(!fir)return;
+  const sig=firSig();if(fir.cur&&fir.sig===sig)return;   // nothing changed: do not rebuild
+  fir.sig=sig;
+  const t=ctx.currentTime,b=firGroup(ctx,bandIn,BASSK,state),u=firGroup(ctx,bandIn,HIK,state),x=ctx.createGain();
+  x.gain.value=fir.cur?0:1;b.out.connect(x);x.connect(bassFx.input);
+  const y=ctx.createGain();y.gain.value=x.gain.value;u.out.connect(y);y.connect(fir.hiSum);
+  if(fir.cur){
+    const old=fir.cur;
+    // short crossfade so old and new filters run together only ~80 ms (less CPU peak)
+    x.gain.setTargetAtTime(1,t,0.01);y.gain.setTargetAtTime(1,t,0.01);
+    old.x.gain.setTargetAtTime(0,t,0.01);old.y.gain.setTargetAtTime(0,t,0.01);
+    setTimeout(()=>{[...old.b.ins,...old.u.ins].forEach(n=>{try{bandIn.disconnect(n)}catch(e){}});old.x.disconnect();old.y.disconnect()},80);
+  }
+  fir.cur={b,u,x,y};
+}
+function queueFir(){if(!fir||fir.timer)return;fir.timer=setTimeout(()=>{fir.timer=0;swapFir()},200)}
+function useEl(){ensure();stopLive();if(!elSrc){elSrc=ctx.createMediaElementSource(audio)}elSrc.disconnect();elSrc.connect(inBus)}
+function stopLive(){
+  if(liveSrc){liveSrc.disconnect();liveSrc=null}
+  if(liveStream){liveStream.getTracks().forEach(t=>t.stop());liveStream=null}
+}
+async function useStream(s,label){
+  ensure();if(ctx.state==="suspended")await ctx.resume();
+  if(!s.getAudioTracks().length){s.getTracks().forEach(t=>t.stop());msg("Audio labune naha. Window eke \"Share tab audio\" / \"Share system audio\" tick karala aye try karanna.",true);return}
+  audio.pause();$("play").textContent="▶ Play";
+  stopLive();if(elSrc)elSrc.disconnect();
+  liveStream=s;liveSrc=ctx.createMediaStreamSource(s);liveSrc.connect(inBus);
+  s.getAudioTracks()[0].addEventListener("ended",()=>msg("Live source eka nawathuna."));
+  msg(label+" connected. Level eka uda penawa.");
+}
+
+// ---------- source tabs ----------
+function setMode(m){
+  mode=m;["File","Tab","Dev"].forEach(k=>{$("s"+k).classList.toggle("on",k.toLowerCase()===m);$("p"+k).classList.toggle("on",k.toLowerCase()===m)});
+  $("seekRow").style.display=m==="file"?"flex":"none";
+}
+$("sFile").onclick=()=>{setMode("file");stopLive();if(elSrc&&ctx){elSrc.disconnect();elSrc.connect(inBus)}msg("MP3 file ekak thoranna.")};
+$("sTab").onclick=()=>{setMode("tab");msg("\"Tab eka / screen eka thoranna\" click karanna.")};
+$("sDev").onclick=async()=>{setMode("dev");msg("Input device eka thorala Start click karanna.");listDevs()};
+
+const NOPERM="Me page eka Claude eka athule thiyena nisa browser eka tab/mic audio ganna denne naha. Download karapu .html file eka Chrome eken open karala meka use karanna.";
+$("tabGo").onclick=async()=>{
+  try{
+    const s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:1,max:5},width:{max:640},height:{max:360}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:true},systemAudio:"include",selfBrowserSurface:"exclude"});
+    // the share must include video, but we only need the sound: keep the picture tiny and 1 frame/s to save CPU
+    s.getVideoTracks().forEach(v=>{try{v.applyConstraints({frameRate:1,width:320,height:180})}catch(e){}});
+    await useStream(s,"Tab / screen audio");
+    msg("Connected. Tab eke sound eka me app eka haraha yanawa. Mulu screen eka share kala nam echo enna puluwan: ethakota Monitor eka OFF karanna.");
+  }catch(e){msg(e&&e.name==="NotAllowedError"?"Share eka cancel una, nathnam browser eka allow kale naha. "+NOPERM:NOPERM,true)}
+};
+async function listDevs(){
+  try{
+    const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audioinput");
+    $("devs").innerHTML='<option value="">Default input</option>'+ds.filter(d=>d.deviceId&&d.deviceId!=="default").map((d,i)=>`<option value="${d.deviceId.replace(/"/g,"")}">${(d.label||"Input "+(i+1)).replace(/[&<>"']/g,"")}</option>`).join("");
+  }catch(e){}
+}
+$("devGo").onclick=async()=>{
+  try{
+    const id=$("devs").value;
+    const s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:2}});
+    await useStream(s,"Input device");listDevs();
+    msg("Input device connected. Mic ekak nam feedback ena nisa Monitor eka OFF karanna puluwan.");
+  }catch(e){msg(NOPERM,true)}
+};
+
+// ---------- file ----------
+function load(f){
+  if(!f)return;setMode("file");
+  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);audio.src=url;curFile=f;
+  abE=null;liveE.fill(0);liveT=0;analyzeFile(f);
+  $("saveMp3").disabled=false;$("saveWav").disabled=false;
+  $("drop").innerHTML=`<span>🎵</span><span><strong>${f.name.replace(/[&<>"']/g,"")}</strong></span>`;
+  $("play").disabled=false;$("play").textContent="▶ Play";msg("Play click karanna.");
+}
+$("file").addEventListener("change",e=>load(e.target.files[0]));
+const drop=$("drop");
+["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",e=>load(e.dataTransfer.files[0]));
+document.body.addEventListener("dragover",e=>e.preventDefault());
+document.body.addEventListener("drop",e=>{e.preventDefault();if(e.target!==drop&&e.dataTransfer.files[0])load(e.dataTransfer.files[0])});
+$("play").onclick=async()=>{
+  try{
+    useEl();if(ctx.state==="suspended")await ctx.resume();
+    if(audio.paused){await audio.play();$("play").textContent="⏸ Pause";msg("Playing.")}
+    else{audio.pause();$("play").textContent="▶ Play"}
+  }catch(e){$("play").textContent="▶ Play";msg("Play karanna bae una.",true)}
+};
+audio.addEventListener("ended",()=>$("play").textContent="▶ Play");
+audio.addEventListener("loadedmetadata",()=>$("dur").textContent=fmt(audio.duration));
+let seeking=false;
+audio.addEventListener("timeupdate",()=>{$("cur").textContent=fmt(audio.currentTime);if(audio.duration&&!seeking)$("pos").value=audio.currentTime/audio.duration*1000});
+$("pos").addEventListener("input",()=>{seeking=true;if(audio.duration)$("cur").textContent=fmt($("pos").value/1000*audio.duration)});
+$("pos").addEventListener("change",()=>{if(audio.duration)audio.currentTime=$("pos").value/1000*audio.duration;seeking=false});
+
+// ---------- controls ----------
+function apply(){
+  const anySolo=state.s.some(x=>x);
+  $("trim").value=state.trim;$("trimV").textContent=fdb(state.trim)+" dB";
+  $("limB").classList.toggle("on",state.lim);$("limB").textContent=state.lim?"🛡 Auto Limiter ON":"🛡 Auto Limiter OFF";
+  $("linB").classList.toggle("on",state.lin);$("linB").textContent=state.lin?"⏱ Linear phase ON":"⏱ Linear phase OFF";
+  $("linInfo").textContent=state.lin?"Bass delay 0 ms · mulu sound eka ~"+Math.round(FIRM/(ctx?ctx.sampleRate:44100)*1000)+" ms pramada wela enawa":"Bass eka ~135 ms dakwa pasu wela enawa (25–35 Hz)";
+  if(ctx&&curLin!==null&&curLin!==state.lin)buildBands();
+  $("abOn").classList.toggle("on",state.ab);$("abOn").textContent=state.ab?"🎯 Auto Balance ON":"🎯 Auto Balance OFF";
+  $("abAmt").value=state.abAmt;$("abAmtV").textContent=state.abAmt+" %";$("abTgt").value=state.abTgt;
+  $("tmOn").classList.toggle("on",state.tm);$("tmOn").textContent=state.tm?"🥊 Smart Tamer ON":"🥊 Smart Tamer OFF";
+  $("tmAmt").value=state.tmAmt;$("tmAmtV").textContent=state.tmAmt+" %";
+  if(ctx&&kwOK!==null&&(!!tamer)!==(state.tm&&!!kwOK))routeTm();
+  if(ctx&&kwOK&&(!!aeNd)!==state.ab)routeK();
+  if(aeNd)aeNd.port.postMessage({amt:state.abAmt/100,sens:state.abSens});
+  $("abSens").value=state.abSens;$("abSensV").textContent=state.abSens+" %";
+  if(tamer)tamer.port.postMessage({amt:state.tmAmt/100});
+  $("kOn").classList.toggle("on",state.kOn);$("kOn").textContent=state.kOn?"🎤 Vocal remover ON":"🎤 Vocal remover OFF";
+  $("kAmt").value=state.kAmt;$("kAmtV").textContent=state.kAmt+" %";
+  $("kLo").value=state.kLo;$("kLoV").textContent=state.kLo+" Hz";
+  $("kHi").value=state.kHi;$("kHiV").textContent=(state.kHi/1000).toFixed(1)+" kHz";
+  $("kStr").value=state.kStr;$("kStrV").textContent=state.kStr+" %";
+  $("micV").value=state.micV;$("micVV").textContent=fdb(state.micV)+" dB";
+  $("echo").value=state.echo;$("echoV").textContent=state.echo+" %";
+  $("echoT").value=state.echoT;$("echoTV").textContent=state.echoT+" ms";
+  $("rev").value=state.rev;$("revV").textContent=state.rev+" %";
+  updK();updMic();
+  $("bassB").value=state.bass;$("bassV").textContent=fdb(state.bass)+" dB";
+  $("punch").value=state.punch;$("punchV").textContent=state.punch+" %";
+  $("ceil").value=state.ceil;$("ceilV").textContent=fdb(state.ceil)+" dB";
+  if(limiter)limiter.set(state.lim,state.ceil);
+  ["gB","gM","gH"].forEach(k=>{$(k).value=state[k]||0;$(k+"V").textContent=fdb(state[k]||0)+" dB"});
+  $("abQuick").classList.toggle("on",state.ab);$("abQuick").textContent=state.ab?"🎯 Auto Balance ON":"🎯 Auto Balance OFF";
+  $("agOn").classList.toggle("on",!!state.ag);$("agOn").textContent=state.ag?"🛡 Auto Gain ON":"🛡 Auto Gain OFF";
+  $("exOn").classList.toggle("on",state.exOn);$("exOn").textContent=state.exOn?"✨ Hi Exciter ON":"✨ Hi Exciter OFF";
+  $("exAmt").value=state.exAmt;$("exAmtV").textContent=state.exAmt+" %";$("exF").value=state.exF;$("exFV").textContent=(state.exF/1000).toFixed(1)+" kHz";
+  $("lgOn").classList.toggle("on",!!state.lg);$("lgOn").textContent=state.lg?"🔊 Loud Guard ON":"🔊 Loud Guard OFF";
+  $("lgC").value=state.lgC;$("lgCV").textContent=fdb(state.lgC)+" dB";
+  loudUpd();
+  $("mvol").value=state.mvol;$("mvolV").textContent=(state.mvol<=-40?"−∞":fdb(state.mvol))+" dB";
+  BANDS.forEach((b,i)=>{
+    const live=!state.m[i]&&(!anySolo||state.s[i]);
+    if(!dragging[i])$("fd"+i).value=Math.max(-40,Math.min(12,state.g[i]+(state.ab&&state.g[i]>-40?abG[i]:0)));
+    $("db"+i).textContent=state.g[i]<=-40?"−∞ dB":fdb(state.g[i])+" dB";
+    $("mu"+i).classList.toggle("on",state.m[i]);$("mu"+i).setAttribute("aria-pressed",state.m[i]);
+    $("so"+i).classList.toggle("on",state.s[i]);$("so"+i).setAttribute("aria-pressed",state.s[i]);
+    $("st"+i).classList.toggle("off",!live);
+    $("pn"+i).value=state.p[i];const p=state.p[i];
+    $("pv"+i).textContent=Math.abs(p)<0.03?"Pan C":(p<0?"L ":"R ")+Math.round(Math.abs(p)*100);
+    $("au"+i).textContent=state.ab&&state.g[i]>-40?"Auto "+fdb(abG[i]):"";
+    if(nodes[i]&&nodes[i].gain){const t=ctx.currentTime;nodes[i].gain.gain.setTargetAtTime(live?dbg(gEff(state,i)):0,t,0.02);nodes[i].pan.pan.setTargetAtTime(p,t,0.02)}
+  });
+  if(ctx){const t=ctx.currentTime;inBus.gain.setTargetAtTime(measMute?0:dbg(state.trim),t,0.02);master.gain.setTargetAtTime(state.mvol<=-40?0:dbg(state.mvol+(typeof agAtt==="number"?agAtt:0)),t,0.02)}
+  queueFir();
+  if(typeof espFadersQ==="function")espFadersQ();
+  if(hot)hot.snapshot(()=>state);
+}
+$("trim").addEventListener("input",e=>{state.trim=+e.target.value;apply()});
+$("trim").addEventListener("dblclick",()=>{state.trim=0;apply()});
+$("mvol").addEventListener("input",e=>{state.mvol=+e.target.value;apply()});
+$("mvol").addEventListener("dblclick",()=>{state.mvol=0;apply()});
+$("bypass").onclick=()=>{
+  bypass=!bypass;$("bypass").classList.toggle("on",bypass);$("bypass").textContent=bypass?"Original ON":"Original";
+  if(ctx){const t=ctx.currentTime;bypassG.gain.setTargetAtTime(bypass?1:0,t,0.02);bandsG.gain.setTargetAtTime(bypass?0:1,t,0.02)}
+};
+$("abOn").onclick=()=>{state.ab=!state.ab;apply()};
+$("abAmt").addEventListener("input",e=>{state.abAmt=+e.target.value;apply()});
+$("abAmt").addEventListener("dblclick",()=>{state.abAmt=70;apply()});
+$("abTgt").addEventListener("change",e=>{state.abTgt=e.target.value;if(abE)setAuto(abE,abSrc);if(aeNd)aeNd.port.postMessage({tr:trNorm()});apply()});
+$("abSens").addEventListener("input",e=>{state.abSens=+e.target.value;apply()});
+$("abSens").addEventListener("dblclick",()=>{state.abSens=60;apply()});
+$("abRe").onclick=()=>{liveE.fill(0);liveT=0;if(aeNd)aeNd.port.postMessage({reset:true});if(curFile&&mode==="file")analyzeFile(curFile);else{abE=null;$("abInfo").textContent="Live sound eka aluthin ahanawa..."}};
+$("tmOn").onclick=()=>{state.tm=!state.tm;apply()};
+$("tmAmt").addEventListener("input",e=>{state.tmAmt=+e.target.value;apply()});
+$("tmAmt").addEventListener("dblclick",()=>{state.tmAmt=60;apply()});
+$("kOn").onclick=()=>{state.kOn=!state.kOn;apply()};
+[["kAmt",100],["kLo",150],["kHi",11000],["kStr",85],["micV",0],["echo",25],["echoT",220],["rev",30]].forEach(([id,def])=>{
+  $(id).addEventListener("input",e=>{state[id]=+e.target.value;apply()});
+  $(id).addEventListener("dblclick",()=>{state[id]=def;apply()});
+});
+$("micOn").onclick=async()=>{
+  if(mic){micStop();$("micOn").classList.remove("on");$("micOn").textContent="🎙 Mic OFF";msg("Mic eka off kala.");return}
+  try{await micStart();$("micOn").classList.add("on");$("micOn").textContent="🎙 Mic ON";msg("Mic eka on. Koowa (feedback) enawa nam mic volume adu karanna, nathnam headphones use karanna.")}
+  catch(e){msg("Mic eka ganna bae una. "+NOPERM,true)}
+};
+$("linB").onclick=()=>{state.lin=!state.lin;apply()};
+$("bassB").addEventListener("input",e=>{state.bass=+e.target.value;apply()});
+$("bassB").addEventListener("dblclick",()=>{state.bass=0;apply()});
+$("punch").addEventListener("input",e=>{state.punch=+e.target.value;apply()});
+$("punch").addEventListener("dblclick",()=>{state.punch=0;apply()});
+$("limB").onclick=()=>{state.lim=!state.lim;apply()};
+$("ceil").addEventListener("input",e=>{state.ceil=+e.target.value;apply()});
+$("ceil").addEventListener("dblclick",()=>{state.ceil=-1;apply()});
+$("exOn").onclick=()=>{state.exOn=!state.exOn;apply()};
+[["exAmt",40],["exF",4000]].forEach(([id,d])=>{$(id).addEventListener("input",e=>{state[id]=+e.target.value;apply()});$(id).addEventListener("dblclick",()=>{state[id]=d;apply()})});
+let eco=false;
+$("eco").onclick=()=>{eco=!eco;$("eco").classList.toggle("on",eco);$("eco").textContent=eco?"⚡ Eco ON":"⚡ Eco OFF";if(eco){const W=cv.width,H=cv.height;cx.clearRect(0,0,W,H)}};
+let mon=true;
+$("mon").onclick=()=>{mon=!mon;$("mon").classList.toggle("on",mon);$("mon").textContent=mon?"🔊 Monitor ON":"🔇 Monitor OFF";if(ctx)monG.gain.setTargetAtTime(mon?1:0,ctx.currentTime,0.02)};
+BANDS.forEach((b,i)=>{
+  $("fd"+i).addEventListener("input",e=>{const v=+e.target.value,a=state.ab&&v>-40?abG[i]:0;state.g[i]=Math.max(-40,Math.min(12,Math.round((v-a)*2)/2));apply()});
+  $("fd"+i).addEventListener("pointerdown",()=>{dragging[i]=1});
+  $("fd"+i).addEventListener("dblclick",()=>{state.g[i]=0;apply()});
+  $("pn"+i).addEventListener("input",e=>{state.p[i]=+e.target.value;apply()});
+  $("pn"+i).addEventListener("dblclick",()=>{state.p[i]=0;apply()});
+  $("mu"+i).onclick=()=>{state.m[i]=!state.m[i];apply()};
+  $("so"+i).onclick=()=>{state.s[i]=!state.s[i];apply()};
+});
+$("presets").addEventListener("click",e=>{const k=e.target.dataset&&e.target.dataset.p;if(!k)return;state.g=PRESETS[k].slice();state.m=state.m.map(()=>false);state.s=state.s.map(()=>false);apply()});
+let clips=0,oclips=0;
+$("clipR").onclick=()=>{clips=0;oclips=0;$("stClip").textContent="0";$("soClip").textContent="0"};
+
+// ---------- ESP32 output over Web Serial (SES AUDIO LINK protocol) ----------
+const ESPRATE={2000000:44100,1500000:32000,921600:20000,"921600m":40000,"2000000m":44100};
+let esp=null;
+function espCfg(rate){const x=$("espCut").checked?Math.max(40,Math.min(250,+$("espX").value||100)):0,m=$("espOne").checked?1:0;
+  const p=new Uint8Array(10),v=new DataView(p.buffer);p[0]=0xA5;p[1]=0x5B;v.setUint32(2,rate,true);v.setUint16(6,x,true);p[8]=m;let s=0;for(let i=2;i<9;i++)s+=p[i];p[9]=s&255;return p}
+// extra settings for the SES_USB_DAC sketch: A5 5C subDb*10 mainDb*10 delay*100 ceil*10 subHp flags sum8 (older sketches ignore it)
+let eInv=0;
+function espExtra(save){const p=new Uint8Array(13),v=new DataView(p.buffer);p[0]=0xA5;p[1]=0x5C;
+  v.setInt16(2,Math.round(+$("eSub").value*10),true);v.setInt16(4,Math.round(+$("eMain").value*10),true);
+  v.setUint16(6,Math.round(+$("eDel").value*100),true);v.setInt16(8,Math.round(Math.min(0,Math.max(-12,state.ceil))*10),true);
+  p[10]=+$("eHp").value;p[11]=(eInv?1:0)|(save?2:0);let s=0;for(let i=2;i<12;i++)s+=p[i];p[12]=s&255;return p}
+// 14 fader positions for the ESP32 OLED: A5 5E + 14 x int8 (dB*2, -128 = muted) + sum8
+let espFT=0;
+function espFaders(){const p=new Uint8Array(17),v=new Int8Array(p.buffer);p[0]=0xA5;p[1]=0x5E;const anySolo=state.s.some(x=>x);
+  for(let i=0;i<14;i++){const live=!state.m[i]&&(!anySolo||state.s[i]);v[2+i]=live?Math.round(Math.max(-40,Math.min(12,state.g[i]))*2):-128}
+  let s=0;for(let i=2;i<16;i++)s+=p[i];p[16]=s&255;return p}
+function espFadersQ(){if(!esp||espFT)return;espFT=setTimeout(()=>{espFT=0;if(esp)esp.writer.write(espFaders()).catch(()=>{})},80)}
+function espExtraShow(){$("eSubV").textContent=fdb(+$("eSub").value)+" dB";$("eMainV").textContent=fdb(+$("eMain").value)+" dB";
+  $("eDelV").textContent=(+$("eDel").value).toFixed(2)+" ms";$("eHpV").textContent=$("eHp").value+" Hz";
+  $("eInv").textContent="Sub phase "+(eInv?"180°":"0°");$("eInv").classList.toggle("on",!!eInv)}
+function espShow(t,err){$("espSt").textContent=t;$("espSt").style.color=err?"var(--bad)":"var(--dim)"}
+async function espStop(t){
+  const e=esp;esp=null;if(!e)return;clearInterval(e.timer);
+  try{e.node.disconnect();e.z.disconnect()}catch(x){}
+  try{await e.reader.cancel()}catch(x){}try{e.reader.releaseLock()}catch(x){}
+  try{await e.writer.close()}catch(x){}try{e.writer.releaseLock()}catch(x){}
+  try{await e.port.close()}catch(x){}
+  $("espGo").classList.remove("on");$("espGo").textContent="🔌 ESP32 connect";$("espBuf").style.width="0";$("espBufV").textContent="–";espShow(t||"Not connected",!!t);
+}
+async function espStart(){
+  if(!("serial" in navigator)){espShow("Web Serial nehe. Download karapu HTML file eka Chrome / Edge (PC) eken open karanna.",true);return}
+  ensure();if(ctx.state==="suspended")await ctx.resume();
+  if(!await kwLoad(ctx)){espShow("Me browser eke AudioWorklet wada karanne naha.",true);return}
+  let port;try{port=await navigator.serial.requestPort()}catch(x){espShow("Port eka thoranne naha.",true);return}
+  const sel=$("espBaud").value,baud=parseInt(sel),rate=ESPRATE[sel],mono=sel.endsWith("m");
+  try{await port.open({baudRate:baud,bufferSize:65536})}catch(x){espShow("Port eka open wenne naha (Serial Monitor eka close karanna): "+x.message,true);return}
+  try{await port.setSignals({dataTerminalReady:false,requestToSend:false})}catch(x){}
+  const writer=port.writable.getWriter(),reader=port.readable.getReader();
+  const node=new AudioWorkletNode(ctx,"tap-proc",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],channelCount:2,channelCountMode:"explicit",channelInterpretation:"speakers",processorOptions:{rate,mono}});
+  const z=ctx.createGain();z.gain.value=0;limiter.out.connect(node);node.connect(z);z.connect(ctx.destination);
+  esp={port,writer,reader,node,z,rate,q:0,drop:0,fill:null,t0:performance.now()};const e=esp;
+  node.port.onmessage=m=>{if(esp!==e)return;if(e.q>40){e.drop++;return}e.q++;e.writer.write(m.data).then(()=>e.q--,x=>{if(esp===e)espStop("USB eka nathi una: "+x.message)})};
+  const cfg=()=>{if(esp===e){e.writer.write(espCfg(rate)).catch(()=>{});e.writer.write(espExtra(false)).catch(()=>{});e.writer.write(espFaders()).catch(()=>{})}};cfg();
+  e.timer=setInterval(()=>{cfg();if(e.fill===null&&performance.now()-e.t0>4000)espShow("ESP32 eken uththarayak naha. Sketch eka (SES_AUDIO_LINK v1.1) saha speed eka balanna.",true)},2000);
+  $("espGo").classList.add("on");$("espGo").textContent="🔌 ESP32 disconnect";espShow("Connected · "+rate+" Hz"+(mono?" mono":" stereo")+" · "+baud+" baud");
+  (async()=>{const dec=new TextDecoder();let line="";
+    try{for(;;){const{value,done}=await reader.read();if(done||esp!==e)break;line+=dec.decode(value,{stream:true});let k;
+      while((k=line.indexOf("\n"))>=0){const ln=line.slice(0,k).trim();line=line.slice(k+1);
+        if(ln.startsWith("ST ")){const v=ln.split(/\s+/).map(Number);e.fill=v[1];
+          // gentle drift control: buffer floats 35-65 % freely; outside that a slow, slew-limited ratio change
+          // (normally < 0.06 % = 1 cent, inaudible; larger only if the ESP32 clock is far off, and then it glides)
+          e.f=e.f==null?v[1]:e.f*0.85+v[1]*0.15;const er=e.f-50,ab=Math.abs(er),sg=er>0?1:-1;
+          const tg=ab<15?0:ab<=30?sg*(ab-15)*0.00004:sg*Math.min(0.01,0.0006+(ab-30)*0.0004),sl=ab>30?0.00008:0.00002;
+          e.tr=(e.tr||0)+Math.max(-sl,Math.min(sl,tg-(e.tr||0)));node.port.postMessage({trim:e.tr});
+          $("espBuf").style.width=Math.min(100,v[1])+"%";$("espBufV").textContent=v[1]+" %";
+          espShow((v[2]?"Playing":"Waiting")+" · "+rate+" Hz · errors "+v[3]+" · underruns "+v[6]+(e.drop?" · PC drops "+e.drop:""))}
+        else if(ln.startsWith("MB "))measIn(ln);
+        else if(ln.startsWith("PH "))measPh(ln);
+        else if(ln.startsWith("SES AUDIO LINK"))espShow(ln)}}}
+    catch(x){if(esp===e)espStop("USB eka nathi una.")}})();
+}
+$("espGo").onclick=()=>esp?espStop():espStart();
+["espCut","espOne","espX"].forEach(id=>$(id).addEventListener("change",()=>{if(esp)esp.writer.write(espCfg(esp.rate)).catch(()=>{})}));
+$("espBaud").addEventListener("change",()=>{if(esp)espShow("Speed eka wenas karanna disconnect karala aye connect karanna.",true)});
+let eT=0;const eSend=()=>{espExtraShow();clearTimeout(eT);eT=setTimeout(()=>{if(esp)esp.writer.write(espExtra(false)).catch(()=>{})},60)};
+[["eSub",0],["eMain",0],["eDel",0],["eHp",35]].forEach(([id,d])=>{$(id).addEventListener("input",eSend);$(id).addEventListener("dblclick",()=>{$(id).value=d;eSend()})});
+$("eInv").onclick=()=>{eInv=eInv?0:1;eSend()};
+$("eSave").onclick=()=>{if(!esp){espShow("Mulinma ESP32 connect karanna.",true);return}esp.writer.write(espCfg(esp.rate)).catch(()=>{});esp.writer.write(espExtra(true)).catch(()=>{})};
+espExtraShow();
+
+// ---------- metering ----------
+function pkrms(an,buf){an.getFloatTimeDomainData(buf);let p=0,s=0;for(let k=0;k<buf.length;k++){const v=buf[k];s+=v*v;const a=v<0?-v:v;if(a>p)p=a}return{pk:20*Math.log10(p+1e-9),rms:20*Math.log10(Math.sqrt(s/buf.length)+1e-9),ms:s/buf.length}}
+const hold={iL:{v:-90,t:0},iR:{v:-90,t:0},oL:{v:-90,t:0},oR:{v:-90,t:0}};
+function hupd(h,v,now){if(v>=h.v){h.v=v;h.t=now}else if(now-h.t>1500)h.v=Math.max(v,h.v-0.5);return h.v}
+function setBar(p,a,now){
+  $(p+"PkL").style.clipPath="inset(0 "+(100-toPct(a.L.pk))+"% 0 0)";$(p+"PkR").style.clipPath="inset(0 "+(100-toPct(a.R.pk))+"% 0 0)";
+  $(p+"RmsL").style.width=toPct(a.L.rms)+"%";$(p+"RmsR").style.width=toPct(a.R.rms)+"%";
+  $(p+"HoldL").style.left="calc("+toPct(hupd(hold[p+"L"],a.L.pk,now))+"% - 2px)";
+  $(p+"HoldR").style.left="calc("+toPct(hupd(hold[p+"R"],a.R.pk,now))+"% - 2px)";
+  $(p+"TxtL").textContent=fdb(a.L.pk);$(p+"TxtR").textContent=fdb(a.R.pk);
+}
+let lastTxt=0,lastClip=false,lastOClip=false,fbuf;
+const cv=$("spec"),cx=cv.getContext("2d");
+function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.max(1,r.width*d);cv.height=Math.max(1,r.height*d)}
+const ro=new ResizeObserver(size);ro.observe(cv);
+// band levels from ONE stereo FFT analyser: sum the bins of each band, calibrated so all bins = time-domain power
+function bandLevels(){
+  const a=bmA,sr=ctx.sampleRate,N=8192,bin=sr/N,out={L:[],R:[]};
+  for(const ch of["L","R"]){
+    const an=a[ch],fb=a["f"+ch],tb=a["b"+ch];an.getFloatFrequencyData(fb);an.getFloatTimeDomainData(tb);
+    let ms=0;for(let i=0;i<tb.length;i++)ms+=tb[i]*tb[i];ms/=tb.length;
+    let S=0;const p=new Float64Array(fb.length);for(let k=1;k<fb.length;k++){const v=fb[k]>-160?Math.pow(10,fb[k]/10):0;p[k]=v;S+=v}
+    const C=S>0?ms/S:0;
+    BANDS.forEach((b,i)=>{let s=0;const k0=i===0?1:Math.floor(b.lo/bin),k1=Math.min(fb.length,Math.floor(b.hi/bin));for(let k=k0;k<k1;k++)s+=p[k];out[ch][i]=s*C});
+  }
+  return out;
+}
+let accCol=null,inkCol=null;
+function draw(now){
+  requestAnimationFrame(draw);
+  if(now-(draw.last||0)<(eco?100:40))return;   // ~25 fps (Eco: 10 fps) is plenty for meters
+  draw.last=now;
+  if(!accCol){accCol=getComputedStyle(document.documentElement).getPropertyValue("--acc");inkCol=getComputedStyle(document.body).color}
+  const iL=pkrms(inA.L,inA.bL),iR=pkrms(inA.R,inA.bR),oL=pkrms(outA.L,outA.bL),oR=pkrms(outA.R,outA.bR);
+  setBar("i",{L:iL,R:iR},now);setBar("o",{L:oL,R:oR},now);
+  const c=Math.max(iL.pk,iR.pk)>=-0.1;if(c&&!lastClip){clips++;$("stClip").textContent=clips}lastClip=c;
+  const oc=Math.max(oL.pk,oR.pk)>=-0.1;if(oc&&!lastOClip){oclips++;$("soClip").textContent=oclips}lastOClip=oc;
+  if(mic){const r=pkrms(mic.an,mic.b);$("micM").style.width=toPct(r.pk)+"%"}
+  // bands
+  let tot=0;const e=[];
+  const bl=bandLevels(),cf=bandCoefs(state);
+  nodes.forEach((n,i)=>{
+    const eL=bl.L[i],eR=bl.R[i],c=cf[i];
+    e[i]=eL+eR;tot+=e[i];
+    const PL=c.LL*c.LL*eL+c.RL*c.RL*eR,PR=c.RR*c.RR*eR+c.LR*c.LR*eL;
+    const L={rms:10*Math.log10(PL+1e-12)},R={rms:10*Math.log10(PR+1e-12)};
+    n.hL=Math.max(L.rms,n.hL-1);n.hR=Math.max(R.rms,n.hR-1);n.mx=Math.max(L.rms,R.rms,n.mx-0.4);
+    if(!eco){$("mL"+i).style.height=toPct(L.rms)+"%";$("mR"+i).style.height=toPct(R.rms)+"%";
+    $("hL"+i).style.bottom="calc("+toPct(n.hL)+"% - 1px)";$("hR"+i).style.bottom="calc("+toPct(n.hR)+"% - 1px)"}
+    n.L=L;n.R=R;
+  });
+  if(mode!=="file"){
+    const dt=Math.min(0.1,(now-(draw.t||now))/1000),a=1-Math.exp(-dt/8);let tot=0;e.forEach(x=>tot+=x);
+    if(tot>1e-7){e.forEach((x,i)=>liveE[i]+=(x-liveE[i])*a);liveT+=dt}
+
+  }
+  draw.t=now;
+  if(now-lastTxt>180){
+    lastTxt=now;
+    $("stPk").textContent=fdb(iL.pk)+" / "+fdb(iR.pk);
+    $("stRms").textContent=fdb(iL.rms)+" / "+fdb(iR.rms);
+    const kl=pkrms(kA.L,kA.bL),kr=pkrms(kA.R,kA.bR);
+    const lufs=-0.691+10*Math.log10(kl.ms+kr.ms+1e-12);$("stLufs").textContent=lufs<-70?"−∞":fdb(lufs);
+    const rm=Math.max(iL.rms,iR.rms),pk=Math.max(iL.pk,iR.pk);$("stCrest").textContent=rm<-80?"–":(pk-rm).toFixed(1)+" dB";
+    $("stBal").textContent=(iL.rms<-80&&iR.rms<-80)?"–":fdb(iL.rms-iR.rms)+" dB";
+    let sLR=0,sL=0,sR=0;const a=inA.bL,b=inA.bR;for(let k=0;k<a.length;k++){sLR+=a[k]*b[k];sL+=a[k]*a[k];sR+=b[k]*b[k]}
+    const corr=(sL>1e-9&&sR>1e-9)?sLR/Math.sqrt(sL*sR):0;$("stCorr").textContent=corr.toFixed(2);$("corrDot").style.left=((corr+1)/2*100)+"%";
+    $("soPk").textContent=fdb(Math.max(oL.pk,oR.pk));
+    const bg=Math.min(0,bassFx.comp.reduction);$("bgrV").textContent=bg>-0.05?"0.0 dB":fdb(bg)+" dB";$("bgrBar").style.width=Math.min(100,-bg/20*100)+"%";
+    const gr=state.lim?Math.min(0,limiter.comp.reduction):0;$("grV").textContent=gr>-0.05?"0.0 dB":fdb(gr)+" dB";$("grBar").style.width=Math.min(100,-gr/20*100)+"%";
+    const io=Math.max(oL.rms,oR.rms)-Math.max(iL.rms,iR.rms);$("soDiff").textContent=Math.max(iL.rms,iR.rms)<-80?"–":fdb(io)+" dB";
+    nodes.forEach((n,i)=>{
+      $("rL"+i).textContent=fdb(n.L.rms,0);$("rR"+i).textContent=fdb(n.R.rms,0);$("pk"+i).textContent=fdb(n.mx,1);
+      const sh=tot>1e-12?e[i]/tot*100:0;$("sh"+i).style.width=Math.min(100,sh*2)+"%";$("shT"+i).textContent=sh.toFixed(0)+" %";
+    });
+  }
+  // spectrum
+  if(eco)return;
+  if(!fbuf)fbuf=new Float32Array(specA.frequencyBinCount);
+  specA.getFloatFrequencyData(fbuf);
+  const W=cv.width,H=cv.height,ny=ctx.sampleRate/2,lx=f=>Math.log10(f/20)/3*W;
+  cx.clearRect(0,0,W,H);
+  BANDS.forEach(b=>{cx.fillStyle=b.c+"26";cx.fillRect(lx(b.lo),0,lx(b.hi)-lx(b.lo),H)});
+  cx.fillStyle=inkCol;cx.font=(11*(devicePixelRatio||1))+"px Inter,sans-serif";
+  [50,100,200,500,1000,2000,5000,10000].forEach(f=>cx.fillText(f>=1000?f/1000+"k":f,lx(f)+3,H-4));
+  cx.beginPath();
+  for(let x=0;x<W;x+=2){const f=20*Math.pow(1000,x/W),bin=Math.min(fbuf.length-1,Math.round(f/ny*fbuf.length)),y=H-Math.max(0,Math.min(1,(fbuf[bin]+100)/80))*H;x?cx.lineTo(x,y):cx.moveTo(x,y)}
+  cx.strokeStyle=accCol;cx.lineWidth=2*(devicePixelRatio||1);cx.stroke();
+}
+
+// ---------- Auto Balance: analysis ----------
+// Target = average long-term spectrum of well-mastered music, in dB per octave (interpolated on a log scale).
+const TGT={
+ modern:[[25,-2],[40,4],[63,6],[125,5],[250,2],[500,1],[1000,0],[2000,-2.5],[4000,-6],[8000,-10],[16000,-17]],
+ natural:[[25,-6],[40,-1],[63,2],[125,3],[250,2],[500,1],[1000,0],[2000,-2],[4000,-5],[8000,-9],[16000,-15]],
+ club:[[25,0],[40,7],[63,9],[125,7],[250,2],[500,1],[1000,0],[2000,-2.5],[4000,-6],[8000,-10],[16000,-17]]};
+function tgtAt(f,pts){if(f<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++)if(f<=pts[i][0]){const[a,x]=pts[i-1],[b,y]=pts[i],t=Math.log(f/a)/Math.log(b/a);return x+(y-x)*t}return pts[pts.length-1][1]}
+function targetBands(name){return BANDS.map(b=>tgtAt(Math.sqrt(b.lo*b.hi),TGT[name]||TGT.modern)+10*Math.log10(Math.log2(b.hi/b.lo)))}
+let abE=null,abSrc="";
+function computeAuto(E){
+  const tot=E.reduce((a,b)=>a+b,0);if(!(tot>1e-12))return null;
+  const meas=E.map(e=>10*Math.log10(e/tot+1e-15)),T=targetBands(state.abTgt);
+  const Tt=10*Math.log10(T.reduce((a,t)=>a+Math.pow(10,t/10),0)),tr=T.map(t=>t-Tt);
+  let d=tr.map((t,k)=>t-meas[k]);
+  const anc=(d[8]+d[9]+d[10])/3;d=d.map(x=>x-anc);           // mids (150 Hz - 2.5 kHz) stay as the anchor
+  d=d.map((x,k)=>0.25*(k>0?d[k-1]:x)+0.5*x+0.25*(k<d.length-1?d[k+1]:x));
+  return d.map((x,k)=>{let mx=(k<=1||k===BANDS.length-1)?3:6;if(meas[k]<tr[k]-25)mx=0;return Math.round(Math.max(-10,Math.min(mx,x))*10)/10});
+}
+function describe(c){
+  const grp=[["Sub",[0,1,2,3]],["Bass",[4,5,6,7]],["Low mid",[8]],["Mid",[9,10]],["High",[11,12,13]]];
+  return grp.map(([n,ks])=>{const v=ks.reduce((a,k)=>a+c[k],0)/ks.length;return v<-1?`${n} <b>wadi</b> (${fdb(v)} dB)`:v>1?`${n} <b>adu</b> (${fdb(v)} dB)`:`${n} hondai`}).join(" · ");
+}
+addEventListener("pointerup",()=>{dragging={}});
+function abShow(G){
+  if(!G){abG=abG.map(()=>0)}else abG=G.map(x=>Math.round(x*10)/10);
+  BANDS.forEach((b,i)=>{
+    if(!dragging[i])$("fd"+i).value=Math.max(-40,Math.min(12,state.g[i]+(state.ab&&state.g[i]>-40?abG[i]:0)));
+    $("au"+i).textContent=state.ab&&state.g[i]>-40?"Auto "+fdb(abG[i]):"";
+  });
+  if(G&&state.ab){const now=performance.now();if(now-(abShow.t||0)>1500){abShow.t=now;$("abInfo").innerHTML="Danata: "+describe(abG)}}
+}
+function setAuto(E,src){
+  abE=E;abSrc=src;const c=computeAuto(E);if(!c){$("abInfo").textContent="Analyse karanna sound madi.";return}
+  const ch=c.some((x,k)=>Math.abs(x-(state.autoC[k]||0))>(src==="live2"?1.5:src==="live"?0.75:0.25));
+  $("abInfo").innerHTML=(src==="file"?"Song eka: ":"Live sound eka: ")+describe(c);
+  state.autoC=c;if(aeNd&&src==="file")aeNd.port.postMessage({init:E});
+}
+function fftR(re,im){const N=re.length;for(let i=1,j=0;i<N;i++){let b=N>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+  for(let s=2;s<=N;s<<=1){const a=-2*Math.PI/s,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<N;i+=s){let cr=1,ci=0;for(let k=0;k<s/2;k++){const p=i+k,q=p+s/2,tr=re[q]*cr-im[q]*ci,ti=re[q]*ci+im[q]*cr;re[q]=re[p]-tr;im[q]=im[p]-ti;re[p]+=tr;im[p]+=ti;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+let abJob=0;
+async function analyzeFile(f){
+  const job=++abJob;$("abInfo").textContent="Song eka analyse karanawa...";
+  try{
+    const tmp=new OfflineAudioContext(2,1,44100),buf=await tmp.decodeAudioData(await f.arrayBuffer());
+    if(job!==abJob)return;
+    const sr=buf.sampleRate,L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L;
+    const N=8192,n=Math.min(L.length,sr*600),win=new Float32Array(N),P=new Float64Array(N/2+1);
+    for(let i=0;i<N;i++)win[i]=0.5-0.5*Math.cos(2*Math.PI*i/N);
+    const re=new Float64Array(N),im=new Float64Array(N);let fr=0;
+    for(let s=0;s+N<=n;s+=2*N){   // every 2nd block is plenty for a long-term average
+      let e=0;for(let i=0;i<N;i++){const x=(L[s+i]+R[s+i])/2;re[i]=x*win[i];im[i]=0;e+=x*x}
+      if(e/N<1e-6)continue;                 // skip silence (< -60 dBFS)
+      fftR(re,im);for(let k=0;k<=N/2;k++)P[k]+=re[k]*re[k]+im[k]*im[k];
+      if(++fr%12===0)await new Promise(z=>setTimeout(z,15));
+      if(job!==abJob)return;
+    }
+    const E=BANDS.map((b,i)=>{let s=0;const k0=Math.max(1,Math.floor(b.lo/sr*N)),k1=Math.min(N/2,Math.ceil(b.hi/sr*N));for(let k=(i===0?1:k0);k<k1;k++)s+=P[k];return s});
+    setAuto(E,"file");
+  }catch(e){$("abInfo").textContent="Analyse karanna bae una. Play karaddi live analyse wenawa."}
+}
+// live sources: slow running average (8 s) from the band meters
+const liveE=BANDS.map(()=>0);let liveT=0,liveLast=0;
+
+// ---------- render + save ----------
+const prog=v=>{$("prog").hidden=v==null;$("progBar").style.width=((v||0)*100)+"%"};
+async function render(){
+  const ab=await curFile.arrayBuffer();
+  const tmp=new OfflineAudioContext(2,1,44100);
+  const buf=await tmp.decodeAudioData(ab);
+  // remove processing delay so the saved file lines up with the original: FIR latency + 6 ms compressor look-ahead (bass FX, limiter)
+  const la=Math.floor(0.006*buf.sampleRate),wOK=!bypass&&(state.kOn||state.ab)?await kwLoad(new OfflineAudioContext(1,128,buf.sampleRate)):false,kwo=state.kOn&&wOK,aeo=state.ab&&wOK,lat=(bypass?0:(state.lin?FIRM:0)+la+(state.kOn?(kwo?KW_LAT:KM):0)+(aeo?KW_LAT:0))+(state.lim?la:0);
+  const oc=new OfflineAudioContext(2,buf.length+lat,buf.sampleRate);
+  const src=oc.createBufferSource();src.buffer=buf;
+  const ib=oc.createGain();ib.channelCount=2;ib.channelCountMode="explicit";ib.channelInterpretation="speakers";ib.gain.value=dbg(state.trim);
+  const mg=oc.createGain();mg.gain.value=state.mvol<=-40?0:dbg(state.mvol);
+  const ox=makeExciter(oc,mg);const ol=makeLimiter(oc,ox.out);ol.set(state.lim,state.ceil);ol.out.connect(oc.destination);
+  src.connect(ib);
+  const bsum=oc.createGain();
+  if(state.tm&&!bypass&&await kwLoad(oc)){const tn=tmNode(oc,state);bsum.connect(tn);tn.connect(mg)}else bsum.connect(mg);
+  if(bypass)ib.connect(mg);
+  else{
+    const anySolo=state.s.some(x=>x);
+    let bi=ib;
+    if(state.kOn){if(kwo&&await kwLoad(oc)){const nd=kwNode(oc,state);ib.connect(nd);bi=nd}else bi=makeKaraoke(oc,ib,state).out}
+    if(aeo&&await kwLoad(oc)){const ae=aeNode(oc,state,abE);bi.connect(ae);bi=ae}
+    if(state.lin){
+      const fx=makeBassFx(oc),hs=noopComp(oc);
+      firGroup(oc,bi,BASSK,state).out.connect(fx.input);fx.output.connect(bsum);
+      firGroup(oc,bi,HIK,state).out.connect(hs);hs.connect(bsum);
+    }else{
+    const outs=tree(oc,bi).map((h,i)=>{
+      const live=!state.m[i]&&(!anySolo||state.s[i]);
+      const g=oc.createGain();g.gain.value=live?dbg(gEff(state,i)):0;
+      const pn=oc.createStereoPanner();pn.pan.value=state.p[i];
+      h.connect(g);g.connect(pn);return pn;
+    });
+    ladder(oc,outs,bsum,makeBassFx(oc),false);
+    }
+  }
+  src.start();
+  const out=await oc.startRendering();
+  const sh=lat;
+  const L=out.getChannelData(0).subarray(sh),R=out.getChannelData(1).subarray(sh);
+  let pk=0;for(let k=0;k<L.length;k++){const a=Math.abs(L[k]),b=Math.abs(R[k]);if(a>pk)pk=a;if(b>pk)pk=b}
+  let note="";
+  if($("protect").checked&&!state.lim&&pk>0.891){const s=0.891/pk;for(let k=0;k<L.length;k++){L[k]*=s;R[k]*=s}note=" Clip wena nisa level eka "+(20*Math.log10(s)).toFixed(1).replace("-","−")+" dB kin adu kala.";}
+  else if(pk>=1)note=" ⚠ Peak eka 0 dBFS pahu wela (clip). Clip protect on karanna, nathnam Master eka adu karanna.";
+  return{L,R,sr:out.sampleRate,note};
+}
+function wav(r){
+  const n=r.L.length,b=new ArrayBuffer(44+n*4),v=new DataView(b);
+  const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,"RIFF");v.setUint32(4,36+n*4,true);w(8,"WAVE");w(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);
+  v.setUint32(24,r.sr,true);v.setUint32(28,r.sr*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*4,true);
+  let o=44;for(let i=0;i<n;i++){for(const x of[r.L[i],r.R[i]]){const s=Math.max(-1,Math.min(1,x));v.setInt16(o,s<0?s*32768:s*32767,true);o+=2}}
+  return new Blob([b],{type:"audio/wav"});
+}
+function loadLame(){
+  if(window.lamejs)return Promise.resolve();
+  return new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js";s.onload=ok;s.onerror=()=>no(new Error("lame"));document.head.appendChild(s)});
+}
+async function mp3(r){
+  await loadLame();
+  const enc=new lamejs.Mp3Encoder(2,r.sr,320),n=r.L.length,blk=1152,parts=[];
+  const toI=(a,s,e)=>{const o=new Int16Array(e-s);for(let i=s;i<e;i++){const x=Math.max(-1,Math.min(1,a[i]));o[i-s]=x<0?x*32768:x*32767}return o};
+  for(let i=0,c=0;i<n;i+=blk,c++){
+    const e=Math.min(n,i+blk),d=enc.encodeBuffer(toI(r.L,i,e),toI(r.R,i,e));if(d.length)parts.push(new Uint8Array(d));
+    if(c%400===0){prog(0.4+0.6*i/n);await new Promise(z=>setTimeout(z,0))}
+  }
+  const f=enc.flush();if(f.length)parts.push(new Uint8Array(f));
+  return new Blob(parts,{type:"audio/mpeg"});
+}
+let dlApi;const dlReady=(window.claude&&window.claude.use)?window.claude.use("downloads").then(d=>{dlApi=d;if(d)$("saveWav").style.display="none";return d}).catch(()=>null):Promise.resolve(null);
+async function saveBlob(blob,name){
+  const d=await dlReady;
+  if(d){
+    try{await d.save({filename:name,data:blob});return"saved"}
+    catch(e){if(e&&e.code==="declined")return"declined";if(e&&e.code==="rate_limited")return"busy";throw e}
+  }
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return"saved";
+}
+async function doSave(kind){
+  if(!curFile||saving)return;saving=true;$("saveMp3").disabled=$("saveWav").disabled=true;
+  try{
+    prog(0.05);msg("Settings walata anuwa song eka process karanawa... (song eka play karanna ona naha)");
+    const t=performance.now();const r=await render();prog(0.4);
+    msg(kind==="mp3"?"MP3 ekata encode karanawa...":"WAV file eka hadanawa...");
+    const blob=kind==="mp3"?await mp3(r):wav(r);prog(1);
+    const base=curFile.name.replace(/\.[^.]+$/,"");
+    const res=await saveBlob(blob,base+"_SES."+kind);
+    const mb=(blob.size/1048576).toFixed(1);
+    if(res==="saved")msg("Save una: "+base+"_SES."+kind+" ("+mb+" MB, "+((performance.now()-t)/1000).toFixed(0)+" s)."+r.note);
+    else if(res==="declined")msg("Save eka cancel kala.");
+    else msg("Thawa save window ekak open wela thiyenawa. Tikakin aye try karanna.",true);
+  }catch(e){msg(e&&e.message==="lame"?"MP3 encoder eka load wenne naha (internet). WAV save eka try karanna.":"Save karanna bae una: "+((e&&(e.message||e.code))||"error"),true)}
+  finally{saving=false;$("saveMp3").disabled=$("saveWav").disabled=!curFile;setTimeout(()=>prog(null),1500)}
+}
+// ---------- Bass / Mid / High, Auto Balance quick switch, Auto Gain ----------
+[["gB",0],["gM",0],["gH",0]].forEach(([id,d])=>{$(id).addEventListener("input",e=>{state[id]=+e.target.value;apply()});$(id).addEventListener("dblclick",()=>{state[id]=d;apply()})});
+$("abQuick").onclick=()=>{state.ab=!state.ab;apply()};
+$("agOn").onclick=()=>{state.ag=!state.ag;apply()};
+$("lgOn").onclick=()=>{state.lg=!state.lg;apply()};
+$("lgC").addEventListener("input",e=>{state.lgC=+e.target.value;apply()});$("lgC").addEventListener("dblclick",()=>{state.lgC=-6;apply()});
+setInterval(()=>{const el=$("lgGR");if(el)el.textContent=(state.lg&&guardGR<-0.05)?fdb(guardGR)+" dB":"0.0 dB"},200);
+let agAtt=0,agCalm=0;
+function masterSet(){if(ctx&&master)master.gain.setTargetAtTime(state.mvol<=-40?0:dbg(state.mvol+agAtt),ctx.currentTime,0.05);loudUpd()}
+// Loud Guard: the louder Master is (above -12 dB), the more of the bass / high BOOSTS are taken back automatically
+// (never cuts below flat), the Exciter gets gentler, and the Bass Guard limiter keeps the bass under "Bass ceiling".
+function attachGuard(){
+  if(!ctx||!kwOK||!bassFx||bassFx.guard)return;
+  try{const g=new AudioWorkletNode(ctx,"guard-proc",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:"explicit",channelInterpretation:"speakers"});
+    bassFx.slot.disconnect();bassFx.slot.connect(g);g.connect(bassFx.output);bassFx.guard=g;
+    g.port.onmessage=e=>{guardGR=e.data.gr};loudUpd()}catch(x){}
+}
+function loudUpd(){
+  const t=(state.lg&&state.mvol>-40)?Math.max(0,state.mvol+12):0;
+  let bmax=0,hmax=0;for(let k=0;k<BANDS.length;k++){const g=gEff(state,k);if(k<=7)bmax=Math.max(bmax,g);else if(k>=11)hmax=Math.max(hmax,g)}
+  const rB=Math.min(Math.max(0,bmax)+state.bass,0.5*t),rH=Math.min(Math.max(0,hmax),0.3*t);
+  if(bassFx)bassFx.set(state.bass-rB,state.punch);
+  if(loudHS&&ctx)loudHS.gain.setTargetAtTime(-rH,ctx.currentTime,0.05);
+  if(exciter)exciter.set(state.exOn,state.exAmt*(1-Math.min(0.7,t/24)),state.exF);
+  if(bassFx&&bassFx.guard)bassFx.guard.port.postMessage({on:!!state.lg,thr:state.lgC-(state.mvol+agAtt)});
+  const el=$("lgInfo");if(el)el.textContent=state.lg?(t>0?"Bass −"+rB.toFixed(1)+" dB · High −"+rH.toFixed(1)+" dB (volume eka nisa)":"Volume adu – boosts okkoma thiyenawa"):"OFF";
+}
+setInterval(()=>{
+  if(!ctx||!limiter||!outA)return;
+  if(!state.ag){if(agAtt!==0){agAtt=0;masterSet();$("agV").textContent="0.0 dB"}return}
+  const gr=state.lim?-Math.min(0,limiter.comp.reduction):0;
+  const oL=pkrms(outA.L,outA.bL),oR=pkrms(outA.R,outA.bR),pk=Math.max(oL.pk,oR.pk);
+  if(gr>3||pk>-0.3){agAtt=Math.max(-18,agAtt-0.5);agCalm=0;masterSet()}           // too hot: turn down 0.5 dB per step
+  else if(gr<1&&pk<-4){if(++agCalm>25&&agAtt<0){agAtt=Math.min(0,agAtt+0.25);masterSet()}}   // ~4 s calm: come back slowly
+  else agCalm=Math.max(0,agCalm-1);
+  $("agV").textContent=fdb(agAtt)+" dB";
+},150);
+
+// ---------- Sound Modes (10 slots, saved in this browser) ----------
+const MKEYS=["g","m","s","p","trim","mvol","lim","ceil","bass","punch","lin","ab","abAmt","abSens","abTgt","tm","tmAmt","exOn","exAmt","exF","gB","gM","gH","ag","lg","lgC"];
+const MSTORE="ses_modes_v1";
+const clone=o=>JSON.parse(JSON.stringify(o));
+const escH=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function espSnap(){return{sub:+$("eSub").value,main:+$("eMain").value,del:+$("eDel").value,hp:+$("eHp").value,inv:eInv,xo:+$("espX").value,cut:$("espCut").checked}}
+function snapMode(){const d={};MKEYS.forEach(k=>d[k]=clone(state[k]));d.esp=espSnap();return d}
+function starterModes(){const b=snapMode(),mk=(name,o)=>{const d=clone(b);Object.assign(d,o);return{name,data:d}};
+  const list=[mk("Flat",{}),
+    mk("Live Punch",{bass:3,punch:45,exOn:true,exAmt:35,exF:5000,lim:true,gB:1,gH:1}),
+    mk("Vocal",{g:[-3,-3,-2,-1,0,0,0,0,0,2,3,1,0,0],exOn:true,exAmt:25,exF:4000}),
+    mk("Night",{bass:3,punch:20,exOn:true,exAmt:30,lim:true}),
+    mk("Club Bass",{bass:6,punch:50,gB:2,ab:true,abTgt:"club"})];
+  for(let i=list.length;i<10;i++)list.push({name:"Mode "+(i+1),data:null});return list}
+let modes=null,mSel=0,mActive=-1;
+try{const t=JSON.parse(localStorage.getItem(MSTORE)||"null");if(Array.isArray(t)&&t.length===10)modes=t}catch(e){}
+function modesSave(){try{localStorage.setItem(MSTORE,JSON.stringify(modes))}catch(e){}}
+function modesRender(){
+  $("mgrid").innerHTML=modes.map((m,i)=>`<button data-i="${i}" class="${m.data?"has":""} ${i===mActive?"act":""} ${i===mSel?"sel":""}" title="${escH(m.name)}">${i+1}. ${escH(m.name)}</button>`).join("");
+  $("mName").value=modes[mSel].name;
+}
+function modeApply(i){
+  const d=modes[i].data;if(!d)return;
+  MKEYS.forEach(k=>{if(d[k]!==undefined)state[k]=clone(d[k])});
+  if(d.esp){$("eSub").value=d.esp.sub;$("eMain").value=d.esp.main;$("eDel").value=d.esp.del;$("eHp").value=d.esp.hp;eInv=d.esp.inv?1:0;$("espX").value=d.esp.xo;$("espCut").checked=!!d.esp.cut;espExtraShow();
+    if(esp){esp.writer.write(espCfg(esp.rate)).catch(()=>{});esp.writer.write(espExtra(false)).catch(()=>{})}}
+  agAtt=0;apply();mActive=i;msg("Mode: "+modes[i].name);
+}
+$("mgrid").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;mSel=+b.dataset.i;if(modes[mSel].data)modeApply(mSel);modesRender()});
+$("mSave").onclick=()=>{const name=($("mName").value.trim()||("Mode "+(mSel+1))).slice(0,20);modes[mSel]={name,data:snapMode()};mActive=mSel;modesSave();modesRender();msg("Saved: "+(mSel+1)+". "+name)};
+$("mClear").onclick=()=>{modes[mSel]={name:"Mode "+(mSel+1),data:null};if(mActive===mSel)mActive=-1;modesSave();modesRender();msg("Mode "+(mSel+1)+" clear kala.")};
+$("mExp").onclick=async()=>{try{const r=await saveBlob(new Blob([JSON.stringify({ses:"modes",v:1,modes},null,1)],{type:"application/json"}),"SES_modes.json");if(r==="saved")msg("SES_modes.json save una.")}catch(e){msg("Export karanna bae una.",true)}};
+$("mImp").onclick=()=>$("mImpF").click();
+$("mImpF").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{const j=JSON.parse(await f.text()),m=j&&j.modes;if(!Array.isArray(m)||m.length!==10)throw 0;modes=m.map((x,i)=>({name:String(x&&x.name||("Mode "+(i+1))).slice(0,20),data:x&&x.data||null}));modesSave();modesRender();msg("Modes 10 import kala.")}
+  catch(err){msg("Me file eka SES modes file ekak nemei.",true)}});
+
+$("saveMp3").onclick=()=>doSave("mp3");
+$("saveWav").onclick=()=>doSave("wav");
+
+function start(d){if(d&&d.g&&d.g.length===BANDS.length)state=Object.assign(state,d);if(!modes){modes=starterModes();modesSave()}modesRender();apply()}
+if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data);
+// ======================= 📏 Measure / Auto Tune (phone mic via ESP32 Bluetooth) =======================
+const MTGT={flat:[0,0,0,0,0,0,0,0,0,0,0,0,0,0],nat:[4,4,4,3.5,3,2,1,0.5,0,0,0,0,-1,-3],bass:[7,7,7,7,6,6,4,2,0,0,0,0,-1,-3]};
+const meas={ph:false,last:null,t:0,clip:false,pk:[],before:null,after:null,run:false,undo:null,src:null,ng:null,stop:false};
+const mWait=ms=>new Promise(r=>setTimeout(r,ms));
+function mInfo(t,err){const e=$("mInfo");e.textContent=t;e.style.color=err?"var(--bad)":""}
+function measPh(ln){meas.ph=ln.split(/\s+/)[1]==="1";if(!meas.ph)meas.t=0;mStat()}
+function measIn(ln){const v=ln.split(/\s+/).map(Number);if(v.length<17)return;
+  meas.last=v.slice(3,17).map(x=>x/2-100);meas.clip=!!(v[2]&1);meas.t=performance.now();meas.ph=true;
+  meas.pk.push({t:meas.t,d:meas.last,c:meas.clip});if(meas.pk.length>60)meas.pk.shift();mStat();mDraw()}
+// raw band power (dB) -> per-octave density, relative to the mids (150 Hz - 5 kHz)
+function mResp(d){const den=d.map((x,i)=>x-10*Math.log10(Math.log2(BANDS[i].hi/BANDS[i].lo)));const ref=(den[8]+den[9]+den[10]+den[11])/4;return den.map(x=>x-ref)}
+// average (power) of the phone packets that arrive after time t0, at least n of them
+async function mCapture(t0,n){const end=performance.now()+8000;
+  for(;;){if(meas.stop)throw new Error("stop");const got=meas.pk.filter(p=>p.t>t0);
+    if(got.length>=n){const P=BANDS.map((_,i)=>10*Math.log10(got.reduce((a,p)=>a+Math.pow(10,p.d[i]/10),0)/got.length));return{d:P,clip:got.some(p=>p.c)}}
+    if(performance.now()>end)throw new Error("Phone eken data enne naha – phone eke Bluetooth + Mic ON da balanna.");await mWait(100)}}
+function mPink(c){const n=Math.round(c.sampleRate*8),b=c.createBuffer(2,n,c.sampleRate),L=new Float32Array(n);let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0,ss=0;
+  for(let i=0;i<n;i++){const w=Math.random()*2-1;b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;
+    L[i]=b0+b1+b2+b3+b4+b5+b6+w*.5362;b6=w*.115926;ss+=L[i]*L[i]}
+  const k=0.1/Math.sqrt(ss/n);for(let i=0;i<n;i++)L[i]*=k;   // RMS -20 dBFS
+  // 50 ms fade at the loop point so the loop does not click
+  const f=Math.round(c.sampleRate*0.05);for(let i=0;i<f;i++){const g=i/f;L[i]*=g;L[n-1-i]*=g}
+  b.copyToChannel(L,0);b.copyToChannel(L,1);return b}
+function mNoise(on){
+  if(on&&!meas.src){ensure();if(ctx.state!=="running")ctx.resume();
+    meas.ng=ctx.createGain();meas.ng.gain.value=0;meas.ng.connect(bandIn);
+    meas.src=ctx.createBufferSource();meas.src.buffer=mPink(ctx);meas.src.loop=true;meas.src.connect(meas.ng);meas.src.start();
+    meas.ng.gain.setTargetAtTime(dbg(+$("mLvl").value+20),ctx.currentTime,0.1);
+    measMute=true;apply()}
+  else if(!on&&meas.src){const s=meas.src,g=meas.ng;meas.src=null;meas.ng=null;g.gain.setTargetAtTime(0,ctx.currentTime,0.05);setTimeout(()=>{try{s.stop()}catch(e){}g.disconnect()},400);measMute=false;apply()}
+  $("mNoise").classList.toggle("on",!!meas.src);$("mNoise").textContent=meas.src?"🔊 Test noise ON":"🔊 Test noise OFF";
+}
+function mStat(){const age=meas.t?(performance.now()-meas.t)/1000:null;
+  $("mPh").textContent=meas.ph?"connected ✓":"connect wela naha";
+  $("mAge").textContent=age===null?"–":age<2?"live ✓"+(meas.clip?" · ⚠ mic clip":""):Math.round(age)+" s kalin";
+  $("mEsp").textContent=esp?"ON":"OFF"}
+setInterval(mStat,1000);
+async function autoTune(){
+  if(meas.run){meas.stop=true;return}
+  if(!esp){mInfo("Mulinma Connect tab eken ESP32 connect karanna.",true);return}
+  if(!meas.t||performance.now()-meas.t>3000){mInfo("Phone eken data enne naha. Phone eke SES Measure page eke Bluetooth + Mic ON karanna.",true);return}
+  meas.run=true;meas.stop=false;$("mGo").classList.add("run");$("mGo").textContent="⏹ Stop";
+  const keep=JSON.parse(JSON.stringify(state));meas.undo=keep;$("mUndo").disabled=false;
+  const T=MTGT[$("mTgt").value],maxB=+$("mMax").value,safe=$("mSafe").checked;
+  let g=state.g.slice(),ok=false;
+  try{
+    if(bypass)$("bypass").click();
+    Object.assign(state,{ab:false,tm:false,kOn:false,exOn:false,bass:0,punch:0,lg:false,gB:0,gM:0,gH:0});
+    state.m=state.m.map(()=>false);state.s=state.s.map(()=>false);
+    // 1) background noise of the room (music stopped, no test noise)
+    measMute=true;apply();mInfo("1/5 · Kamare noise eka manawa... (nisshabda wenna)");
+    await mWait(7000);const bg=(await mCapture(performance.now()-1000,3)).d;
+    // 2) passes: measure with pink noise, correct the faders, measure again
+    state.g=g.slice();apply();mNoise(true);
+    for(let pass=1;pass<=4;pass++){
+      mInfo((pass+1)+"/5 · "+(pass<4?"Manawa + faders hadanawa ("+pass+"/3)":"Anthimata check karanawa")+"...");
+      await mWait(pass===1?5500:7500);
+      const m=await mCapture(performance.now()-1000,3);
+      if(m.clip)mInfo("⚠ Phone mic eka clip wenawa – Noise level eka adu karanna, nathnam phone eka durata thiyanna.",true);
+      const snr=m.d.map((x,i)=>x-bg[i]),R=mResp(m.d);
+      if(pass===1)meas.before=R.slice();
+      if(snr[9]<10){throw new Error("Test noise eka phone ekata hariyata ahenne naha (kamare noise ekata wada "+snr[9].toFixed(0)+" dB witharai). Amp volume eka / Noise level eka wadi karanna.")}
+      if(pass===4){meas.after=R.slice();break}
+      g=g.map((x,i)=>{let e=T[i]-R[i];
+        if(snr[i]<6)e=Math.min(e,0);                       // too close to the room noise: never boost
+        if(e>15)e=0;                                        // deep hole (speaker can't play it / room null): don't chase it
+        let v=x+(pass===1?1:0.6)*e;const hi=(safe&&i<=3)?Math.min(3,maxB):maxB;
+        return Math.round(Math.max(-12,Math.min(hi,v))*2)/2});
+      state.g=g.slice();apply();mDraw()}
+    ok=true;
+  }catch(e){mInfo(e.message==="stop"?"Nawaththuwa – kalin settings aye dammaa.":e.message,e.message!=="stop")}
+  mNoise(false);
+  // put back everything the user had, except the 14 faders (those are the result)
+  const back=JSON.parse(JSON.stringify(keep));if(ok)back.g=g.slice();Object.assign(state,back);measMute=false;apply();
+  meas.run=false;$("mGo").classList.remove("run");$("mGo").textContent="🎯 Auto Tune";mDraw();
+  if(ok){const err=meas.after.map((x,i)=>Math.abs(x-T[i])).slice(4,14),mx=Math.max(...err);
+    mInfo("✓ Iwarai! Target eken uparima wenasa "+mx.toFixed(1)+" dB (60 Hz–20 kHz). Hari nam Sound Modes eke save karanna; nathnam ↩ Undo.")}
+}
+$("mGo").onclick=autoTune;
+$("mUndo").onclick=()=>{if(!meas.undo||meas.run)return;Object.assign(state,JSON.parse(JSON.stringify(meas.undo)));apply();meas.undo=null;$("mUndo").disabled=true;mInfo("Auto Tune ta kalin settings aye dammaa.")};
+$("mNoise").onclick=()=>{if(!meas.run)mNoise(!meas.src)};
+$("mLvl").addEventListener("input",e=>{$("mLvlV").textContent=fdb(+e.target.value)+" dB";if(meas.ng)meas.ng.gain.setTargetAtTime(dbg(+e.target.value+20),ctx.currentTime,0.05)});
+$("mMax").addEventListener("input",e=>{$("mMaxV").textContent=fdb(+e.target.value)+" dB"});
+$("mTgt").addEventListener("change",mDraw);
+const mCv=$("mCv"),mCx=mCv.getContext("2d");
+new ResizeObserver(()=>{const r=mCv.getBoundingClientRect(),d=devicePixelRatio||1;mCv.width=Math.max(1,r.width*d);mCv.height=Math.max(1,r.height*d);mDraw()}).observe(mCv);
+function mDraw(){const W=mCv.width,H=mCv.height,d=devicePixelRatio||1;if(W<10)return;mCx.clearRect(0,0,W,H);
+  const n=BANDS.length,pl=40*d,pr=8*d,pt=10*d,pb=34*d,cw=(W-pl-pr)/n,y=v=>pt+(H-pt-pb)*(0.5-v/36);
+  mCx.font=(11*d)+"px system-ui";mCx.textAlign="right";
+  for(let v=-18;v<=18;v+=6){mCx.strokeStyle=v===0?"#475569":"#2c3240";mCx.lineWidth=d;mCx.beginPath();mCx.moveTo(pl,y(v));mCx.lineTo(W-pr,y(v));mCx.stroke();mCx.fillStyle="#97a0b3";mCx.fillText((v>0?"+":"")+v,pl-6*d,y(v)+4*d)}
+  mCx.textAlign="center";BANDS.forEach((b,i)=>{mCx.fillStyle="#97a0b3";mCx.fillText(b.lo>=1000?(b.lo/1000)+"k":b.lo,pl+cw*(i+0.5),H-pb+16*d);
+    const gv=state.g[i];if(Math.abs(gv)>=0.5){mCx.fillStyle=gv>0?"#22c55e":"#ef4444";mCx.fillText((gv>0?"+":"")+gv,pl+cw*(i+0.5),H-pb+30*d)}});
+  const line=(a,col,w,dash)=>{if(!a)return;mCx.strokeStyle=col;mCx.lineWidth=w*d;mCx.setLineDash(dash?[6*d,5*d]:[]);mCx.beginPath();
+    a.forEach((v,i)=>{const X=pl+cw*(i+0.5),Y=y(Math.max(-18,Math.min(18,v)));i?mCx.lineTo(X,Y):mCx.moveTo(X,Y)});mCx.stroke();mCx.setLineDash([])};
+  line(MTGT[$("mTgt").value],"#ffffff",2,true);line(meas.before,"#64748b",2);line(meas.after,"#22c55e",3);
+  if(meas.last&&performance.now()-meas.t<3000)line(mResp(meas.last),"#fbbf24",2.5);
+}
+setInterval(()=>{if(document.getElementById("tabM").classList.contains("on"))mDraw()},500);
+
+}
+</script>
+<script>
+// ---- tabs: Connect / Adjust / EQ (only moves the existing parts, nothing else changes) ----
+(function(){
+  const $=id=>document.getElementById(id),sec=el=>el&&el.closest("section");
+  const C=$("tabC"),A=$("tabA"),E=$("tabE"),M=$("tabM"),Q=$("qcard");
+  // quick bar (always visible): Input trim, Master, Original, Monitor, Eco + ESP32 status
+  const mrow=$("mvol").closest(".row");Q.appendChild(mrow);
+  const sum=document.createElement("div");sum.className="tsum";sum.innerHTML='<span>ESP32: <b id="qEsp">–</b></span><span>Limiter: <b id="qLim">0.0 dB</b></span>';mrow.appendChild(sum);
+  // Adjust card built from the rows of the main card
+  const src=sec($("sFile"));
+  const adj=document.createElement("section");adj.className="wrap";
+  adj.innerHTML='<div class="card"><h2>🎚 Sound adjust <small style="color:var(--dim);font-weight:400;font-size:14px">(limiter, bass, exciter)</small></h2></div>';
+  const ac=adj.firstChild;
+  [$("linB"),$("limB"),$("bassB"),$("exOn")].forEach(x=>{const r=x.closest(".row");r.style.marginTop="8px";ac.appendChild(r)});
+  // Connect: source + save, ESP32, levels
+  [src,document.querySelector("section.espw"),document.querySelector("section.levels")].forEach(x=>x&&C.appendChild(x));
+  // Adjust: sound adjust, modes, auto balance, karaoke
+  [adj,document.querySelector("section.modes"),document.querySelector("section.ab"),document.querySelector("section.kara")].forEach(x=>x&&A.appendChild(x));
+  // EQ: spectrum + presets, 14 faders, note
+  [document.querySelector("section.specw"),document.querySelector("section.desk"),document.querySelector("p.note")].forEach(x=>x&&E.appendChild(x));
+  const ms=document.querySelector("section.meas");if(ms)M.appendChild(ms);
+  const btns=[...document.querySelectorAll(".tabs button")];
+  function show(t){btns.forEach(b=>{const on=b.dataset.t===t;b.classList.toggle("on",on);b.setAttribute("aria-selected",on)});
+    [C,A,E,M].forEach(p=>p.classList.toggle("on",p.id==="tab"+t));try{localStorage.setItem("ses_tab",t)}catch(e){}}
+  btns.forEach(b=>b.onclick=()=>show(b.dataset.t));
+  let t="C";try{t=localStorage.getItem("ses_tab")||"C"}catch(e){}show(t);
+  // little status in the quick bar
+  setInterval(()=>{const go=$("espGo"),bv=$("espBufV"),g=$("grV"),e=$("qEsp"),l=$("qLim");
+    if(e)e.textContent=go&&go.classList.contains("on")?"ON · buffer "+(bv?bv.textContent:""):"OFF";
+    if(l&&g)l.textContent=g.textContent},500);
+})();
+</script>
+</body>
+</html>
