@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SES Measure</title>
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--panel2:#1f232c;--line:#2c3240;--ink:#eef1f6;--dim:#97a0b3;--acc:#fbbf24;--ok:#22c55e;--bad:#ef4444;--blue:#0ea5e9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,"Noto Sans Sinhala",sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:14px}
+h1{margin:4px 0 2px;font-size:26px}h1 b{color:var(--acc)}
+.sub{color:var(--dim);font-size:14px;margin:0 0 12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+button{width:100%;min-height:58px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:18px;font-weight:700;margin:6px 0;cursor:pointer}
+button.on{background:var(--ok);border-color:var(--ok);color:#06140a}
+#bt.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.st{display:flex;justify-content:space-between;color:var(--dim);font-size:14px;margin-top:6px}
+.st b{color:var(--ink)}
+#bars{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;height:180px;margin-top:6px}
+.b{background:var(--panel2);border-radius:4px;height:100%;position:relative;overflow:hidden}
+.b i{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--acc)}
+#lbl{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;font-size:9px;color:var(--dim);text-align:center;margin-top:4px}
+.lv{height:16px;background:var(--panel2);border-radius:8px;overflow:hidden;margin-top:8px}
+.lv i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ok) 0 70%,var(--acc) 70% 90%,var(--bad) 90%)}
+#clip{color:var(--bad);font-weight:700;display:none}
+.hint{color:var(--dim);font-size:14px}
+.hint b{color:var(--ink)}
+#msg.err{color:var(--bad)}
+</style>
+</head>
+<body><div class="wrap">
+<h1>SES <b>Measure</b></h1>
+<p class="sub">Phone eke mic eken speaker eke sound eka ahala SES unit ekata yawanawa (Auto Tune).</p>
+
+<div class="card">
+  <button id="bt">📶 SES-DSP connect</button>
+  <button id="mic">🎤 Mic start</button>
+  <div class="st"><span>Bluetooth: <b id="btS">OFF</b></span><span>Yawapu: <b id="sent">0</b></span></div>
+  <p id="msg" class="hint"></p>
+</div>
+
+<div class="card">
+  <div class="st"><span>Mic level <b id="lvV">–</b></span><span id="clip">⚠ Mic eka clip – phone eka durata ganna / volume adu karanna</span></div>
+  <div class="lv"><i id="lv"></i></div>
+  <div id="bars"></div>
+  <div id="lbl"></div>
+</div>
+
+<div class="card hint">
+  <b>Kohomada:</b><br>
+  1. Laptop eke SES app eke <b>📏 Measure</b> tab eka open karanna.<br>
+  2. Me page eke <b>SES-DSP connect</b> → list eken "SES-DSP" thoranna.<br>
+  3. <b>Mic start</b> → mic permission <b>Allow</b>.<br>
+  4. Phone eka <b>ahana thana</b> (seat eka / sabhawa mada) kana usata, speaker eka dihata harawala, <b>nosolawa</b> thiyanna. Atha ganna epa, kathaa karanna epa.<br>
+  5. Laptop app eke <b>🎯 Auto Tune</b> obanna. Iwara wenakam (~45 s) phone eka ehemama thiyanna.<br>
+  Screen eka on wela thiyenna ona (me page eka eka welawata open karala thiyanna).
+</div>
+</div>
+<script>
+const SVC="5e5d0001-7a1e-4d1c-9b3a-5e5000000001",CHR="5e5d0002-7a1e-4d1c-9b3a-5e5000000001";
+const BANDS=[[20,30],[30,40],[40,50],[50,60],[60,80],[80,100],[100,125],[125,150],[150,400],[400,1000],[1000,2500],[2500,5000],[5000,10000],[10000,20000]];
+const NAMES=["20","30","40","50","60","80","100","125","150","400","1k","2.5k","5k","10k"];
+const $=id=>document.getElementById(id);
+$("bars").innerHTML=BANDS.map((_,i)=>`<div class="b"><i id="b${i}"></i></div>`).join("");
+$("lbl").innerHTML=NAMES.map(n=>`<span>${n}</span>`).join("");
+function msg(t,err){$("msg").textContent=t;$("msg").className="hint"+(err?" err":"")}
+let chr=null,dev=null,ac=null,an=null,fb=null,tb=null,P=null,lastT=0,seq=0,sent=0,clipT=-1e9,busy=false,wake=null;
+
+// ---------- Bluetooth ----------
+$("bt").onclick=async()=>{
+  if(dev&&dev.gatt.connected){dev.gatt.disconnect();return}
+  if(!navigator.bluetooth){msg("Me browser eke Bluetooth naha. Android phone eke Chrome eken, https link eken open karanna.",true);return}
+  try{
+    dev=await navigator.bluetooth.requestDevice({filters:[{services:[SVC]},{namePrefix:"SES"}],optionalServices:[SVC]});
+    dev.addEventListener("gattserverdisconnected",()=>{chr=null;$("bt").classList.remove("on");$("bt").textContent="📶 SES-DSP connect";$("btS").textContent="OFF";msg("Bluetooth disconnect una.",true)});
+    msg("Connect wenawa...");
+    const srv=await dev.gatt.connect();const s=await srv.getPrimaryService(SVC);chr=await s.getCharacteristic(CHR);
+    $("bt").classList.add("on");$("bt").textContent="📶 Connected – disconnect";$("btS").textContent=dev.name||"SES-DSP";msg("SES unit ekata connect una ✓");
+  }catch(e){msg("Connect une naha: "+e.message,true)}
+};
+
+// ---------- Mic ----------
+$("mic").onclick=async()=>{
+  if(ac){ac.close();ac=null;$("mic").classList.remove("on");$("mic").textContent="🎤 Mic start";if(wake){wake.release().catch(()=>{});wake=null}return}
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+    ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
+    const src=ac.createMediaStreamSource(st);an=ac.createAnalyser();an.fftSize=16384;an.smoothingTimeConstant=0;src.connect(an);
+    fb=new Float32Array(an.frequencyBinCount);tb=new Float32Array(an.fftSize);P=null;
+    $("mic").classList.add("on");$("mic").textContent="🎤 Mic ON – stop";
+    try{const tr=st.getAudioTracks()[0],s=tr.getSettings();if(s.autoGainControl||s.noiseSuppression)msg("⚠ Phone eka mic processing off karanne naha – result eka tikak wenas wenna puluwan.",true)}catch(e){}
+    try{wake=await navigator.wakeLock.request("screen")}catch(e){}
+    loop();
+  }catch(e){msg("Mic eka ganna bari una: "+e.message+" (https link ekak ona)",true)}
+};
+document.addEventListener("visibilitychange",async()=>{if(ac&&document.visibilityState==="visible"){try{wake=await navigator.wakeLock.request("screen")}catch(e){}}});
+
+// ---------- analysis: band power, averaged over ~3 s ----------
+function loop(){
+  if(!ac)return;requestAnimationFrame(loop);
+  const now=performance.now();if(now-lastT<100)return;const dt=lastT?(now-lastT)/1000:0.1;lastT=now;
+  an.getFloatFrequencyData(fb);an.getFloatTimeDomainData(tb);
+  let pk=0,ss=0;for(const v of tb){const a=Math.abs(v);if(a>pk)pk=a;ss+=v*v}
+  if(pk>0.98)clipT=now;
+  const rms=10*Math.log10(ss/tb.length+1e-12);
+  $("lv").style.width=Math.max(0,Math.min(100,(rms+70)/70*100))+"%";$("lvV").textContent=rms.toFixed(1)+" dB";
+  $("clip").style.display=now-clipT<2000?"inline":"none";
+  const bw=ac.sampleRate/an.fftSize,a=Math.exp(-dt/3);
+  const p=BANDS.map(([lo,hi])=>{let s=0;for(let k=Math.ceil(lo/bw);k<=Math.floor(hi/bw)&&k<fb.length;k++)s+=Math.pow(10,fb[k]/10);return s+1e-14});
+  P=P?P.map((x,i)=>x*a+p[i]*(1-a)):p;
+  const dB=P.map(x=>10*Math.log10(x));
+  // display: per-octave density, relative to the mids
+  const den=dB.map((d,i)=>d-10*Math.log10(Math.log2(BANDS[i][1]/BANDS[i][0])));
+  const ref=(den[8]+den[9]+den[10]+den[11])/4;
+  den.forEach((d,i)=>{$("b"+i).style.height=Math.max(2,Math.min(100,50+(d-ref)*2.5))+"%"});
+  if(chr&&!busy&&now-(loop.ts||0)>=250){loop.ts=now;send(dB,now-clipT<2000)}
+}
+async function send(dB,clip){
+  const b=new Uint8Array(17);b[0]=77;b[1]=seq=(seq+1)&255;b[2]=clip?1:0;
+  dB.forEach((d,i)=>{b[3+i]=Math.max(0,Math.min(255,Math.round((d+100)*2)))});
+  busy=true;
+  try{await(chr.writeValueWithoutResponse?chr.writeValueWithoutResponse(b):chr.writeValue(b));sent++;$("sent").textContent=sent}
+  catch(e){}finally{busy=false}
+}
+</script>
+</body>
+</html>
