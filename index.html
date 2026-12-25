@@ -54,6 +54,7 @@ button.on{background:var(--ok);border-color:var(--ok);color:#06140a}
   3. <b>Mic start</b> → mic permission <b>Allow</b>.<br>
   4. Phone eka <b>ahana thana</b> (seat eka / sabhawa mada) kana usata, speaker eka dihata harawala, <b>nosolawa</b> thiyanna. Atha ganna epa, kathaa karanna epa.<br>
   5. Laptop app eke <b>🎯 Auto Tune</b> obanna. Iwara wenakam (~45 s) phone eka ehemama thiyanna.<br>
+  Aye Auto Tune karanna kalin <b>🎤 Mic</b> eka stop karala aye start karanna.<br>
   Screen eka on wela thiyenna ona (me page eka eka welawata open karala thiyanna).
 </div>
 </div>
@@ -65,7 +66,7 @@ const $=id=>document.getElementById(id);
 $("bars").innerHTML=BANDS.map((_,i)=>`<div class="b"><i id="b${i}"></i></div>`).join("");
 $("lbl").innerHTML=NAMES.map(n=>`<span>${n}</span>`).join("");
 function msg(t,err){$("msg").textContent=t;$("msg").className="hint"+(err?" err":"")}
-let chr=null,dev=null,ac=null,an=null,fb=null,tb=null,P=null,lastT=0,seq=0,sent=0,clipT=-1e9,busy=false,wake=null;
+let chr=null,dev=null,ac=null,an=null,fb=null,tb=null,P=null,lastT=0,seq=0,sent=0,clipT=-1e9,proc=false,busy=false,wake=null;
 
 // ---------- Bluetooth ----------
 $("bt").onclick=async()=>{
@@ -89,7 +90,8 @@ $("mic").onclick=async()=>{
     const src=ac.createMediaStreamSource(st);an=ac.createAnalyser();an.fftSize=16384;an.smoothingTimeConstant=0;src.connect(an);
     fb=new Float32Array(an.frequencyBinCount);tb=new Float32Array(an.fftSize);P=null;
     $("mic").classList.add("on");$("mic").textContent="🎤 Mic ON – stop";
-    try{const tr=st.getAudioTracks()[0],s=tr.getSettings();if(s.autoGainControl||s.noiseSuppression)msg("⚠ Phone eka mic processing off karanne naha – result eka tikak wenas wenna puluwan.",true)}catch(e){}
+    proc=false;try{const tr=st.getAudioTracks()[0],s=tr.getSettings();proc=!!(s.autoGainControl||s.noiseSuppression||s.echoCancellation);
+      if(proc)msg("⚠ Phone eka mic processing (auto gain / noise suppression) off karanne naha – Auto Tune eka hariyata nowenna puluwan.",true);else msg("Mic eka raw (processing OFF) ✓")}catch(e){}
     try{wake=await navigator.wakeLock.request("screen")}catch(e){}
     loop();
   }catch(e){msg("Mic eka ganna bari una: "+e.message+" (https link ekak ona)",true)}
@@ -117,7 +119,7 @@ function loop(){
   if(chr&&!busy&&now-(loop.ts||0)>=250){loop.ts=now;send(dB,now-clipT<2000)}
 }
 async function send(dB,clip){
-  const b=new Uint8Array(17);b[0]=77;b[1]=seq=(seq+1)&255;b[2]=clip?1:0;
+  const b=new Uint8Array(17);b[0]=77;b[1]=seq=(seq+1)&255;b[2]=(clip?1:0)|(proc?2:0);
   dB.forEach((d,i)=>{b[3+i]=Math.max(0,Math.min(255,Math.round((d+100)*2)))});
   busy=true;
   try{await(chr.writeValueWithoutResponse?chr.writeValueWithoutResponse(b):chr.writeValue(b));sent++;$("sent").textContent=sent}
